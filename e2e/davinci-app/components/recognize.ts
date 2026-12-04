@@ -25,10 +25,10 @@ export default function recognizeComponent(
 
   const client = recognize({
     serviceURL: config.serviceURL,
-    customer: config.customerName,
+    customer: config.customer,
     transactionData: config.transactionData,
-    authorizationToken: config.webSDKOptions.authorizationToken,
-    operationID: config.webSDKOptions.operationId,
+    authorizationToken: config.authorizationToken,
+    operationID: config.operationID,
     disableSteps: ['done', 'error'],
   });
 

@@ -217,7 +217,7 @@ export type CollectorValueType<T> = T extends {
     type: 'MetadataCollector';
 } ? Record<string, unknown> | MetadataError : T extends {
     type: 'RecognizeCollector';
-} ? RecognizeInputValue | GenericError : T extends {
+} ? RecognizeInputValue | RecognizeError : T extends {
     category: 'SingleValueCollector';
 } ? string : T extends {
     category: 'ValidatedSingleValueCollector';
@@ -232,7 +232,7 @@ export type CollectorValueType<T> = T extends {
 } ? never : CollectorValueTypes;
 
 // @public
-export type CollectorValueTypes = string | string[] | boolean | PhoneNumberInputValue | PhoneNumberExtensionInputValue | FidoRegistrationInputValue | FidoAuthenticationInputValue | MetadataError | RecognizeInputValue | GenericError;
+export type CollectorValueTypes = string | string[] | boolean | PhoneNumberInputValue | PhoneNumberExtensionInputValue | FidoRegistrationInputValue | FidoAuthenticationInputValue | MetadataError | RecognizeInputValue | RecognizeError | GenericError;
 
 // @public (undocumented)
 export type ComplexValueFields = DeviceAuthenticationField | DeviceRegistrationField | PhoneNumberField | PhoneNumberExtensionField | FidoRegistrationField | FidoAuthenticationField | PollingField | MetadataField | RecognizeField;
@@ -644,7 +644,7 @@ export interface DaVinciRequest {
 }
 
 // @public
-export type DaVinciRequestValueTypes = string | number | boolean | (string | number | boolean)[] | DeviceValue | PhoneNumberInputValue | FidoRegistrationInputValue | FidoAuthenticationInputValue | MetadataError | RecognizeInputValue | GenericError;
+export type DaVinciRequestValueTypes = string | number | boolean | (string | number | boolean)[] | DeviceValue | PhoneNumberInputValue | FidoRegistrationInputValue | FidoAuthenticationInputValue | MetadataError | RecognizeInputValue | RecognizeError | GenericError;
 
 // @public (undocumented)
 export interface DaVinciSuccessResponse extends DaVinciBaseResponse {
@@ -1566,22 +1566,21 @@ export type ReadOnlyField = {
 export type ReadOnlyFields = ReadOnlyField | QrCodeField | AgreementField | ImageField;
 
 // @public (undocumented)
-export type RecognizeCollector = AutoCollector<'ObjectValueAutoCollector', 'RecognizeCollector', RecognizeInputValue | GenericError, RecognizeOutputValue>;
+export type RecognizeCollector = AutoCollector<'ObjectValueAutoCollector', 'RecognizeCollector', RecognizeInputValue | RecognizeError, RecognizeOutputValue>;
 
 // @public (undocumented)
 export interface RecognizeError {
     // (undocumented)
-    cause?: unknown;
-    // (undocumented)
-    code: string | number;
-    // (undocumented)
-    message: string;
-    // (undocumented)
-    raw?: {
-        name: string;
+    error: {
+        code: string | number;
         message: string;
-        stack?: string;
-        cause?: string;
+        cause?: unknown;
+        raw?: {
+            name: string;
+            message: string;
+            stack?: string;
+            cause?: string;
+        };
     };
 }
 
@@ -1600,13 +1599,9 @@ export type RecognizeField = {
     };
 };
 
-// @public (undocumented)
+// @public
 export type RecognizeInputValue = {
     transactionJWT: string;
-    error?: never;
-} | {
-    error: RecognizeError;
-    transactionJWT?: never;
 };
 
 // @public (undocumented)
@@ -1614,18 +1609,17 @@ export interface RecognizeOutputValue {
     // (undocumented)
     action: 'ENROLL' | 'AUTHENTICATE';
     // (undocumented)
-    customerName: string;
+    authorizationToken: string;
+    // (undocumented)
+    customer: string;
+    // (undocumented)
+    operationID: string;
     // (undocumented)
     serviceURL: string;
     // (undocumented)
     transactionData: string;
     // (undocumented)
     username: string;
-    // (undocumented)
-    webSDKOptions: {
-        authorizationToken: string;
-        operationId: string;
-    };
 }
 
 // @public (undocumented)

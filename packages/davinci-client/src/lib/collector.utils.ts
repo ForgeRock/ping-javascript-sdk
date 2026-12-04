@@ -557,10 +557,11 @@ export function returnObjectValueAutoCollector<
         config: {
           action: field.action,
           serviceURL: field.serviceURL,
-          customerName: field.customerName,
+          customer: field.customerName,
           username: field.username,
           transactionData: field.transactionData,
-          webSDKOptions: field.webSDKOptions,
+          authorizationToken: field.webSDKOptions.authorizationToken,
+          operationID: field.webSDKOptions.operationId,
         },
       },
     } as InferAutoCollectorType<'RecognizeCollector'>;

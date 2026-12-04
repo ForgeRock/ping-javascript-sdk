@@ -825,13 +825,11 @@ export type RecognizeInputValue = { transactionJWT: string };
 export interface RecognizeOutputValue {
   action: 'ENROLL' | 'AUTHENTICATE';
   serviceURL: string;
-  customerName: string;
+  customer: string;
   username: string;
   transactionData: string;
-  webSDKOptions: {
-    authorizationToken: string;
-    operationId: string;
-  };
+  authorizationToken: string;
+  operationID: string;
 }
 
 export interface PollingOutputValue {
