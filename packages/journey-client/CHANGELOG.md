@@ -1,5 +1,17 @@
 # @forgerock/journey-client
 
+## 2.4.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @forgerock/sdk-logger@2.4.1
+  - @forgerock/sdk-oidc@2.4.1
+  - @forgerock/sdk-request-middleware@2.4.1
+  - @forgerock/storage@2.4.1
+  - @forgerock/sdk-types@2.4.1
+  - @forgerock/sdk-utilities@2.4.1
+
 ## 2.4.0
 
 ### Patch Changes
