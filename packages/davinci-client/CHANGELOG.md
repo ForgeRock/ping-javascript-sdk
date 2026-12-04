@@ -1,5 +1,18 @@
 # @forgerock/davinci-client
 
+## 2.4.1
+
+### Patch Changes
+
+- [#879](https://github.com/ForgeRock/ping-javascript-sdk/pull/879) [`5ff7234`](https://github.com/ForgeRock/ping-javascript-sdk/commit/5ff7234e56a1fdfe0b0c12a94d0e085071de6001) Thanks [@ancheetah](https://github.com/ancheetah)! - Add interaction headers to DaVinci Client `resume` request to fix social login with third party cookies blocked
+- Updated dependencies []:
+  - @forgerock/sdk-logger@2.4.1
+  - @forgerock/sdk-oidc@2.4.1
+  - @forgerock/sdk-request-middleware@2.4.1
+  - @forgerock/storage@2.4.1
+  - @forgerock/sdk-types@2.4.1
+  - @forgerock/sdk-utilities@2.4.1
+
 ## 2.4.0
 
 ### Patch Changes
