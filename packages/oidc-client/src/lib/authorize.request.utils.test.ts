@@ -9,7 +9,8 @@ import * as sdkOidc from '@forgerock/sdk-oidc';
 import { Micro } from 'effect';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
-import { authorizeµ, createParAuthorizeUrlµ } from './authorize.request.js';
+import { authorizeµ } from './authorize.request.js';
+import { createParAuthorizeUrlµ, validateParResponseµ } from './authorize.request.micros.js';
 import {
   buildAuthorizeOptions,
   buildParAuthorizeUrl,
@@ -295,8 +296,6 @@ it('hasPushRequestUri returns false when request_uri is missing', () => {
 
 // ─── validateParResponseµ ────────────────────────────────────────────────────
 
-import { validateParResponseµ } from './authorize.request.micros.js';
-
 it.effect('validateParResponseµ with SerializedError preserves error message', () =>
   Micro.gen(function* () {
     const serializedError = { name: 'Error', message: 'network timeout', code: 'FETCH_ERROR' };
@@ -403,7 +402,14 @@ it.effect('authorizeµ uses PAR flow when useParFlow=true', () =>
         data: authorizeResponse,
       } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-    const result = yield* authorizeµ(wellknownWithPar, config, mockLog, mockStore, undefined, true);
+    const result = yield* authorizeµ({
+      wellknown: wellknownWithPar,
+      config,
+      log: mockLog,
+      store: mockStore,
+      options: undefined,
+      useParFlow: true,
+    });
     expect(result).toStrictEqual(authorizeResponse);
     // PAR POST + authorize dispatch = 2 calls
     expect(mockStore.dispatch).toHaveBeenCalledTimes(2);
@@ -422,7 +428,14 @@ it.effect('authorizeµ uses standard flow when useParFlow=false', () =>
       data: authorizeResponse,
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-    const result = yield* authorizeµ(wellknown, config, mockLog, mockStore, undefined, false);
+    const result = yield* authorizeµ({
+      wellknown,
+      config,
+      log: mockLog,
+      store: mockStore,
+      options: undefined,
+      useParFlow: false,
+    });
     expect(result).toStrictEqual(authorizeResponse);
     // Only one dispatch: the iframe/fetch call (no PAR POST)
     expect(mockStore.dispatch).toHaveBeenCalledTimes(1);
@@ -446,14 +459,14 @@ it.effect(
         } as unknown as ReturnType<typeof mockStore.dispatch>);
 
       // useParFlow=true is what client.store derives when require_pushed_authorization_requests===true
-      const result = yield* authorizeµ(
-        wellknownWithPar,
+      const result = yield* authorizeµ({
+        wellknown: wellknownWithPar,
         config,
-        mockLog,
-        mockStore,
-        undefined,
-        true,
-      );
+        log: mockLog,
+        store: mockStore,
+        options: undefined,
+        useParFlow: true,
+      });
       expect(result).toStrictEqual(authorizeResponse);
       expect(mockStore.dispatch).toHaveBeenCalledTimes(2);
     }),
@@ -476,20 +489,20 @@ it.effect(
           data: { authorizeResponse },
         } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-      const result = yield* authorizeµ(
-        wellknownWithPar,
+      const result = yield* authorizeµ({
+        wellknown: wellknownWithPar,
         config,
-        mockLog,
-        mockStore,
-        {
+        log: mockLog,
+        store: mockStore,
+        options: {
           clientId,
           redirectUri,
           scope,
           responseType: 'code' as const,
           responseMode: 'pi.flow' as const,
         },
-        true,
-      );
+        useParFlow: true,
+      });
       expect(result).toStrictEqual(authorizeResponse);
     }),
 );

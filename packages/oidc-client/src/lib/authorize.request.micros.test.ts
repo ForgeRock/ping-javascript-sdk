@@ -23,6 +23,7 @@ import {
   validateParResponseµ,
 } from './authorize.request.micros.js';
 
+import type { CustomLogger } from '@forgerock/sdk-logger';
 import type { GetAuthorizationUrlOptions, WellknownResponse } from '@forgerock/sdk-types';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 
@@ -52,6 +53,12 @@ const wellknown: WellknownResponse = {
   revocation_endpoint: 'https://example.com/revoke',
 };
 const mockStore = { dispatch: vi.fn() } as unknown as ClientStore;
+const mockLog = {
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+} as unknown as CustomLogger;
 const sessionStorageStub = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() };
 
 afterEach(() => {
@@ -319,16 +326,20 @@ it.effect('createAuthorizeUrlµ fails with auth_error when createAuthorizeUrl re
 it.effect('handleDispatchErrorµ fails immediately for CONFIGURATION_ERROR', () =>
   Micro.gen(function* () {
     const exit = yield* Micro.exit(
-      handleDispatchErrorµ(
-        {
+      handleDispatchErrorµ({
+        error: {
           status: 'CUSTOM_ERROR',
           statusText: 'CONFIGURATION_ERROR',
           error: 'config error',
           data: undefined,
         } as FetchBaseQueryError,
         wellknown,
-        { clientId, redirectUri, scope, responseType },
-      ),
+        options: { clientId, redirectUri, scope, responseType },
+        config,
+        store: mockStore,
+        log: mockLog,
+        useParFlow: false,
+      }),
     );
     expect(Micro.exitIsFailure(exit)).toBe(true);
     if (!Micro.exitIsFailure(exit) || !Micro.causeIsFail(exit.cause)) return;
@@ -342,8 +353,8 @@ it.effect('handleDispatchErrorµ builds redirect URL for non-config errors', () 
       'https://example.com/authorize?error=login_required',
     );
     const exit = yield* Micro.exit(
-      handleDispatchErrorµ(
-        {
+      handleDispatchErrorµ({
+        error: {
           status: 400,
           data: {
             error: 'login_required',
@@ -352,8 +363,12 @@ it.effect('handleDispatchErrorµ builds redirect URL for non-config errors', () 
           },
         },
         wellknown,
-        { clientId, redirectUri, scope, responseType },
-      ),
+        options: { clientId, redirectUri, scope, responseType },
+        config,
+        store: mockStore,
+        log: mockLog,
+        useParFlow: false,
+      }),
     );
     expect(Micro.exitIsFailure(exit)).toBe(true);
     if (!Micro.exitIsFailure(exit) || !Micro.causeIsFail(exit.cause)) return;
@@ -371,12 +386,15 @@ it.effect('dispatchAuthorizeFetchµ succeeds with authorizeResponse', () =>
       data: { authorizeResponse },
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-    const result = yield* dispatchAuthorizeFetchµ(
-      mockStore,
-      'https://example.com/authorize?request_uri=...',
+    const result = yield* dispatchAuthorizeFetchµ({
+      store: mockStore,
+      url: 'https://example.com/authorize?request_uri=...',
       wellknown,
-      { clientId, redirectUri, scope, responseType },
-    );
+      options: { clientId, redirectUri, scope, responseType },
+      config,
+      log: mockLog,
+      useParFlow: false,
+    });
     expect(result).toStrictEqual(authorizeResponse);
   }),
 );
@@ -390,11 +408,19 @@ it.effect(
       } as unknown as ReturnType<typeof mockStore.dispatch>);
 
       const exit = yield* Micro.exit(
-        dispatchAuthorizeFetchµ(mockStore, 'https://example.com/authorize', wellknown, {
-          clientId,
-          redirectUri,
-          scope,
-          responseType,
+        dispatchAuthorizeFetchµ({
+          store: mockStore,
+          url: 'https://example.com/authorize',
+          wellknown,
+          options: {
+            clientId,
+            redirectUri,
+            scope,
+            responseType,
+          },
+          config,
+          log: mockLog,
+          useParFlow: false,
         }),
       );
       expect(Micro.exitIsFailure(exit)).toBe(true);
@@ -412,12 +438,15 @@ it.effect('dispatchAuthorizeIframeµ succeeds with iframe data', () =>
       data: iframeData,
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-    const result = yield* dispatchAuthorizeIframeµ(
-      mockStore,
-      'https://example.com/authorize',
+    const result = yield* dispatchAuthorizeIframeµ({
+      store: mockStore,
+      url: 'https://example.com/authorize',
       wellknown,
-      { clientId, redirectUri, scope, responseType },
-    );
+      options: { clientId, redirectUri, scope, responseType },
+      config,
+      log: mockLog,
+      useParFlow: false,
+    });
     expect(result).toStrictEqual(iframeData);
   }),
 );
@@ -429,11 +458,19 @@ it.effect('dispatchAuthorizeIframeµ fails with unknown_error when data is undef
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
     const exit = yield* Micro.exit(
-      dispatchAuthorizeIframeµ(mockStore, 'https://example.com/authorize', wellknown, {
-        clientId,
-        redirectUri,
-        scope,
-        responseType,
+      dispatchAuthorizeIframeµ({
+        store: mockStore,
+        url: 'https://example.com/authorize',
+        wellknown,
+        options: {
+          clientId,
+          redirectUri,
+          scope,
+          responseType,
+        },
+        config,
+        log: mockLog,
+        useParFlow: false,
       }),
     );
     expect(Micro.exitIsFailure(exit)).toBe(true);
@@ -449,12 +486,15 @@ it.effect('dispatchAuthorizeIframeµ fails with unknown_error when data has no c
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
     const exit = yield* Micro.exit(
-      dispatchAuthorizeIframeµ(
-        mockStore,
-        'https://example.com/authorize?foo=bar',
+      dispatchAuthorizeIframeµ({
+        store: mockStore,
+        url: 'https://example.com/authorize?foo=bar',
         wellknown,
-        {} as GetAuthorizationUrlOptions,
-      ),
+        options: {} as GetAuthorizationUrlOptions,
+        config,
+        log: mockLog,
+        useParFlow: false,
+      }),
     );
     expect(Micro.exitIsFailure(exit)).toBe(true);
     if (!Micro.exitIsFailure(exit) || !Micro.causeIsFail(exit.cause)) return;
