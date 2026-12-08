@@ -805,31 +805,21 @@ export interface MetadataError {
 
 export type MetadataCollectorInputValue = Record<string, unknown> | MetadataError;
 
+/** Wire-safe snapshot of an Error: enumerable, string fields only. */
+export interface RecognizeErrorCause {
+  name: string;
+  message: string;
+  stack?: string;
+  cause?: string;
+}
+
 export interface RecognizeError {
   error: {
     code: string | number;
     message: string;
-    cause?: string | RecognizeErrorCause | null;
-    raw?: {
-      name: string;
-      message: string;
-      stack?: string;
-      cause?: string;
-    };
+    cause?: string;
+    raw?: RecognizeErrorCause;
   };
-}
-
-/**
- * Serializable representation of a Recognize error `cause`. Live `Error`
- * instances are flattened into plain enumerable objects so the value
- * survives `JSON.stringify` and Redux state unchanged.
- */
-export interface RecognizeErrorCause {
-  name?: string;
-  message?: string;
-  stack?: string;
-  cause?: string | RecognizeErrorCause | null;
-  [key: string]: unknown;
 }
 
 /** Success value for the RecognizeCollector: the transaction JWT returned by a completed recognition. */

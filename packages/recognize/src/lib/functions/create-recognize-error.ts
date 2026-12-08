@@ -12,10 +12,22 @@ import { getRecognizeErrorCodeKey } from './get-recognize-error-code-key.js';
 import type {
   CreateRecognizeErrorOptions,
   RecognizeError,
-  RecognizeErrorCause,
   RecognizeErrorCodeValue,
   RecognizeErrorRaw,
 } from '../recognize.types.js';
+
+/** JSON.stringify with a circular-reference-safe fallback. */
+function safeStringify(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
 
 /**
  * Converts a `cause` of any shape into a wire-safe snapshot. Live `Error`
@@ -33,55 +45,15 @@ function toRecognizeErrorRaw(cause: unknown): RecognizeErrorRaw {
       name: cause.name,
       message: cause.message,
       stack: cause.stack,
-      cause:
-        cause.cause !== undefined
-          ? typeof cause.cause === 'string'
-            ? cause.cause
-            : JSON.stringify(cause.cause)
-          : undefined,
+      cause: cause.cause !== undefined ? safeStringify(cause.cause) : undefined,
     };
   }
 
   return {
     name: 'UnknownError',
     message: typeof cause === 'string' ? cause : 'Unknown error',
-    cause: cause === undefined ? undefined : JSON.stringify(cause),
+    cause: cause === undefined ? undefined : safeStringify(cause),
   };
-}
-
-/**
- * Flattens a `cause` of any shape into a serializable value. Live `Error`
- * instances become plain enumerable objects; other objects are passed
- * through a JSON round-trip to drop non-serializable members. The result
- * must survive `JSON.stringify` and Redux state unchanged — the
- * `RecognizeError` is stored in the DaVinci client's node state and sent
- * in form submissions.
- * @param {unknown} cause - The raw cause carried by the triggering error
- * @returns {unknown} A serializable representation of the cause
- */
-function toSerializableCause(cause: unknown): RecognizeError['error']['cause'] {
-  if (cause instanceof Error) {
-    return {
-      name: cause.name,
-      message: cause.message,
-      ...(cause.stack && { stack: cause.stack }),
-      ...(cause.cause !== undefined && { cause: toSerializableCause(cause.cause) }),
-    };
-  }
-
-  if (typeof cause === 'object' && cause !== null) {
-    try {
-      return JSON.parse(JSON.stringify(cause)) as RecognizeErrorCause;
-    } catch {
-      return String(cause);
-    }
-  }
-
-  if (typeof cause === 'string') {
-    return cause;
-  }
-
-  return null;
 }
 
 /** @public */
@@ -93,7 +65,7 @@ export function createRecognizeError(
 
   return {
     error: {
-      cause: options?.cause !== undefined ? toSerializableCause(options.cause) : undefined,
+      cause: raw?.cause,
       code,
       message: getRecognizeErrorCodeKey(code),
       ...(raw && { raw }),

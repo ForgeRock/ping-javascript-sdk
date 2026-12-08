@@ -53,24 +53,9 @@ export interface RecognizeError {
   error: {
     code: RecognizeErrorCodeValue;
     message: RecognizeErrorCodeKey;
-    /** Serializable snapshot of the triggering cause — never a live `Error`. */
-    cause?: string | RecognizeErrorCause | null;
+    cause?: string;
     raw?: RecognizeErrorRaw;
   };
-}
-
-/**
- * Serializable representation of a `cause`. Live `Error` instances are
- * flattened into plain enumerable objects so the value survives
- * `JSON.stringify` and Redux state unchanged.
- */
-/** @public */
-export interface RecognizeErrorCause {
-  name?: string;
-  message?: string;
-  stack?: string;
-  cause?: string | RecognizeErrorCause | null;
-  [key: string]: unknown;
 }
 
 /** @public */
