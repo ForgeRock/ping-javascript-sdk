@@ -80,8 +80,11 @@ vitest.config.*.timestamp*
 # temporary
 packages/davinci-client/src/lib/mock-data/*.d.ts
 packages/davinci-client/src/lib/mock-data/*.d.ts.map
+tools/**/*.d.ts
+tools/**/*.d.ts.map
 **/**/tsconfig.tsbuildinfo
 **/**/tsconfig.spec.vitest-temp.json
+
 # api-extractor temp directories
 packages/*/temp/
 

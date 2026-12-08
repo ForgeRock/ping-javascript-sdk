@@ -11,7 +11,8 @@ import { createStorage } from '@forgerock/storage';
 import { Micro } from 'effect';
 import { causeIsDie, exitIsFail, exitIsSuccess } from 'effect/Micro';
 
-import { authorizeµ, createParAuthorizeUrlµ } from './authorize.request.js';
+import { authorizeµ } from './authorize.request.js';
+import { createParAuthorizeUrlµ } from './authorize.request.micros.js';
 import { createClientStore, createTokenError } from './client.store.utils.js';
 import { buildTokenExchangeµ } from './exchange.request.js';
 import { logoutµ } from './logout.request.js';
@@ -211,12 +212,12 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>({
         }
 
         const result = await Micro.runPromiseExit(
-          authorizeµ(
+          authorizeµ({
             wellknown,
             config,
             log,
             store,
-            {
+            options: {
               ...(config.authorizationDetails !== undefined && {
                 authorizationDetails: config.authorizationDetails,
               }),
@@ -224,7 +225,7 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>({
               prompt: 'none' as const,
             },
             useParFlow,
-          ),
+          }),
         );
 
         if (exitIsSuccess(result)) {
@@ -339,12 +340,12 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>({
         }
 
         // If we're here, backgroundRenew is true and we have no tokens, expired tokens or forceRenew is true
-        const attemptAuthorizeGetTokensµ = authorizeµ(
+        const attemptAuthorizeGetTokensµ = authorizeµ({
           wellknown,
           config,
           log,
           store,
-          {
+          options: {
             ...(config.authorizationDetails !== undefined && {
               authorizationDetails: config.authorizationDetails,
             }),
@@ -352,7 +353,7 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>({
             prompt: 'none' as const,
           },
           useParFlow,
-        ).pipe(
+        }).pipe(
           Micro.flatMap((response): Micro.Micro<OauthTokens, TokenExchangeErrorResponse, never> => {
             return buildTokenExchangeµ({
               code: response.code,

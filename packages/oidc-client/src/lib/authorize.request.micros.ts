@@ -20,6 +20,7 @@ import {
 } from './authorize.request.utils.js';
 import { oidcApi } from './oidc.api.js';
 
+import type { CustomLogger } from '@forgerock/sdk-logger';
 import type { GetAuthorizationUrlOptions, WellknownResponse } from '@forgerock/sdk-types';
 import type { AuthPromptValue } from '@forgerock/sdk-utilities';
 import type { SerializedError } from '@reduxjs/toolkit';
@@ -135,34 +136,6 @@ export const createAuthorizeUrlµ = (
   });
 };
 
-export const buildAuthorizeRedirectUrlµ = (
-  res: { error: string; error_description: string },
-  wellknown: WellknownResponse,
-  options: GetAuthorizationUrlOptions,
-): Micro.Micro<never, AuthorizationError, never> => {
-  return Micro.tryPromise({
-    try: () => {
-      const { prompt: _prompt, ...interactiveOptions } = options;
-      return createAuthorizeUrl(wellknown.authorization_endpoint, interactiveOptions);
-    },
-    catch: (error): AuthorizationError => ({
-      error: 'AuthorizationUrlError',
-      error_description:
-        error instanceof Error ? error.message : 'Error creating authorization URL',
-      type: 'auth_error',
-    }),
-  }).pipe(
-    Micro.flatMap((url) =>
-      Micro.fail({
-        error: res.error,
-        error_description: res.error_description,
-        type: 'auth_error',
-        redirectUrl: url,
-      } as const),
-    ),
-  );
-};
-
 export const validateParResponseµ = (result: {
   error?: FetchBaseQueryError | SerializedError;
   data?: unknown;
@@ -179,22 +152,6 @@ export const validateParResponseµ = (result: {
   }
   const d = result.data as { request_uri: string; expires_in?: number };
   return Micro.succeed({ request_uri: d.request_uri, expires_in: d.expires_in ?? 60 });
-};
-
-export const handleDispatchErrorµ = (
-  error: FetchBaseQueryError | SerializedError,
-  wellknown: WellknownResponse,
-  options: GetAuthorizationUrlOptions,
-): Micro.Micro<never, AuthorizationError, never> => {
-  const errorDetails = toDispatchError(error);
-  const isConfigError =
-    isFetchBaseQueryError(error) &&
-    'statusText' in error &&
-    error.statusText === 'CONFIGURATION_ERROR';
-
-  return isConfigError
-    ? Micro.fail(errorDetails)
-    : buildAuthorizeRedirectUrlµ(errorDetails, wellknown, options);
 };
 
 // ─── PAR POST ────────────────────────────────────────────────────────────────
@@ -234,14 +191,163 @@ export const buildParSlimUrlµ = (
   });
 };
 
+// ─── PAR authorize builders ─────────────────────────────────────────────────────────────────
+
+/**
+ * @function createParAuthorizeUrlµ
+ * @description Pushed Authorization Request (RFC 9126): POSTs all authorize
+ *   parameters to the PAR endpoint, then returns a slim URL containing only
+ *   `client_id` and `request_uri` — keeping sensitive params out of the
+ *   browser address bar.
+ * @param wellknown - The well-known configuration; provides the PAR endpoint
+ *   and the authorization endpoint origin used to build the slim URL.
+ * @param config - The OIDC client configuration.
+ * @param log - CustomLogger; used to warn on short PAR `expires_in` windows.
+ * @param store - The RTK client store exposing `oidcApi.endpoints.par`.
+ * @param options - Optional request-level overrides; `prompt` is split out
+ *   so it appears on the slim URL while the rest of the params go in the
+ *   PAR POST body.
+ * @returns A `Micro` that resolves to the slim authorize URL string or
+ *   fails with a typed `AuthorizationError`.
+ */
+export function createParAuthorizeUrlµ(
+  wellknown: WellknownResponse,
+  config: OidcConfig,
+  log: CustomLogger,
+  store: ClientStore,
+  options?: OptionalAuthorizeOptions,
+): Micro.Micro<string, AuthorizationError, never> {
+  const parEndpoint = wellknown.pushed_authorization_request_endpoint;
+
+  if (!parEndpoint) {
+    return Micro.fail({
+      error: 'PAR_NOT_CONFIGURED',
+      error_description: 'PAR endpoint not found in server configuration',
+      type: 'wellknown_error',
+    } as const);
+  }
+
+  const { prompt, ...parBodyOptions } = options ?? {};
+
+  return Micro.gen(function* () {
+    const [authUrlOptions, storeOptions] = yield* generateAuthValuesµ(config, wellknown, options);
+    const challenge = yield* generatePkceChallengeµ(authUrlOptions.verifier);
+    const body = yield* buildParBodyµ(
+      config,
+      parBodyOptions,
+      challenge,
+      authUrlOptions.state,
+      prompt,
+    );
+    const parResult = yield* dispatchParRequestµ(store, parEndpoint, body);
+    const { request_uri, expires_in } = yield* validateParResponseµ(parResult);
+    if (expires_in < 30) {
+      yield* Micro.sync(() =>
+        log.warn(
+          `PAR request_uri expires in ${expires_in}s — authorize must complete before expiry`,
+        ),
+      );
+    }
+    yield* storeAuthOptionsµ(storeOptions);
+    return yield* buildParSlimUrlµ(
+      wellknown.authorization_endpoint,
+      config.clientId,
+      request_uri,
+      prompt,
+    );
+  });
+}
+
+export const buildAuthorizeErrorµ = (params: {
+  res: { error: string; error_description: string };
+  wellknown: WellknownResponse;
+  options: GetAuthorizationUrlOptions;
+  config: OidcConfig;
+  store: ClientStore;
+  log: CustomLogger;
+  useParFlow: boolean;
+}): Micro.Micro<never, AuthorizationError, never> => {
+  const { res, wellknown, options, config, store, log, useParFlow } = params;
+  const { prompt: _prompt, ...interactiveOptions } = options;
+
+  const resolvedFallbackRedirectUrlµ = useParFlow
+    ? createParAuthorizeUrlµ(wellknown, config, log, store, interactiveOptions)
+    : Micro.tryPromise({
+        try: () => createAuthorizeUrl(wellknown.authorization_endpoint, interactiveOptions),
+        catch: (error): AuthorizationError => ({
+          error: 'AuthorizationUrlError',
+          error_description:
+            error instanceof Error ? error.message : 'Error creating authorization URL',
+          type: 'auth_error',
+        }),
+      });
+
+  const oauthError = (redirectUrl?: string, fallbackError?: string): AuthorizationError => ({
+    error: res.error,
+    error_description: fallbackError
+      ? `${res.error_description} (Failed to create fallback redirect URL: ${fallbackError})`
+      : res.error_description,
+    type: 'auth_error',
+    ...(redirectUrl && { redirectUrl }),
+  });
+
+  return resolvedFallbackRedirectUrlµ.pipe(
+    Micro.tapError((fallbackError) =>
+      Micro.sync(() =>
+        log.error(
+          `Failed to create fallback redirect URL [${fallbackError.type}]: ${fallbackError.error}`,
+          fallbackError,
+        ),
+      ),
+    ),
+    Micro.catchAll((fallbackError) =>
+      Micro.fail(oauthError(undefined, fallbackError.error_description)),
+    ),
+    Micro.flatMap((url) => Micro.fail<AuthorizationError>(oauthError(url))),
+  );
+};
+
 // ─── Authorize dispatch ───────────────────────────────────────────────────────
 
-export const dispatchAuthorizeFetchµ = (
-  store: ClientStore,
-  url: string,
-  wellknown: WellknownResponse,
-  options: GetAuthorizationUrlOptions,
-): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> => {
+export const handleDispatchErrorµ = (params: {
+  error: FetchBaseQueryError | SerializedError;
+  wellknown: WellknownResponse;
+  options: GetAuthorizationUrlOptions;
+  config: OidcConfig;
+  store: ClientStore;
+  log: CustomLogger;
+  useParFlow: boolean;
+}): Micro.Micro<never, AuthorizationError, never> => {
+  const { error, wellknown, options, config, store, log, useParFlow } = params;
+  const errorDetails = toDispatchError(error);
+  const isConfigError =
+    isFetchBaseQueryError(error) &&
+    'statusText' in error &&
+    error.statusText === 'CONFIGURATION_ERROR';
+
+  return isConfigError
+    ? Micro.fail(errorDetails)
+    : buildAuthorizeErrorµ({
+        res: errorDetails,
+        wellknown,
+        options,
+        config,
+        store,
+        log,
+        useParFlow,
+      });
+};
+
+export const dispatchAuthorizeFetchµ = (params: {
+  store: ClientStore;
+  url: string;
+  wellknown: WellknownResponse;
+  options: GetAuthorizationUrlOptions;
+  config: OidcConfig;
+  log: CustomLogger;
+  useParFlow: boolean;
+}): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> => {
+  const { store, url, wellknown, options, config, log, useParFlow } = params;
   return Micro.tryPromise({
     try: () => store.dispatch(oidcApi.endpoints.authorizeFetch.initiate({ url })),
     catch: (error): AuthorizationError => ({
@@ -253,7 +359,7 @@ export const dispatchAuthorizeFetchµ = (
   }).pipe(
     Micro.flatMap(({ error, data }) => {
       if (error) {
-        return handleDispatchErrorµ(error, wellknown, options);
+        return handleDispatchErrorµ({ error, wellknown, options, config, store, log, useParFlow });
       }
       if (data?.authorizeResponse) {
         return Micro.succeed(data.authorizeResponse);
@@ -267,12 +373,16 @@ export const dispatchAuthorizeFetchµ = (
   );
 };
 
-export const dispatchAuthorizeIframeµ = (
-  store: ClientStore,
-  url: string,
-  wellknown: WellknownResponse,
-  options: GetAuthorizationUrlOptions,
-): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> => {
+export const dispatchAuthorizeIframeµ = (params: {
+  store: ClientStore;
+  url: string;
+  wellknown: WellknownResponse;
+  options: GetAuthorizationUrlOptions;
+  config: OidcConfig;
+  log: CustomLogger;
+  useParFlow: boolean;
+}): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> => {
+  const { store, url, wellknown, options, config, log, useParFlow } = params;
   return Micro.tryPromise({
     try: () => store.dispatch(oidcApi.endpoints.authorizeIframe.initiate({ url })),
     catch: (error): AuthorizationError => ({
@@ -284,7 +394,7 @@ export const dispatchAuthorizeIframeµ = (
   }).pipe(
     Micro.flatMap(({ error, data }) => {
       if (error) {
-        return handleDispatchErrorµ(error, wellknown, options);
+        return handleDispatchErrorµ({ error, wellknown, options, config, store, log, useParFlow });
       }
       const d = data as { code?: unknown; state?: unknown } | undefined;
       if (d !== undefined && typeof d.code === 'string' && typeof d.state === 'string') {

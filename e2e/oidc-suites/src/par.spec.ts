@@ -143,6 +143,32 @@ test.describe('PAR (Pushed Authorization Request) login tests for PingAM', () =>
     expect(authorizeUrl.searchParams.has('code_challenge')).toBe(false);
     expect(authorizeUrl.searchParams.has('redirect_uri')).toBe(false);
   });
+
+  test('failed background authorization hides request params in fallback redirect URL', async ({
+    page,
+  }) => {
+    const { navigate, clickWithRedirect } = asyncEvents(page);
+
+    await navigate('/par/');
+    await page.getByRole('button', { name: 'Get Tokens (Background)' }).click();
+
+    await expect(page.locator('.error')).toContainText('request_uri=');
+    await expect(page.locator('.error')).not.toContainText('scope=');
+    await expect(page.locator('.error')).not.toContainText('state=');
+    await expect(page.locator('.error')).not.toContainText('code_challenge=');
+
+    // Try fallback redirect URL
+    await page.getByRole('link', { name: 'Redirect Link' }).click();
+
+    await page.getByLabel('User Name').fill(pingAmUsername);
+    await page.getByRole('textbox', { name: 'Password' }).fill(pingAmPassword);
+    await clickWithRedirect('Next', 'http://localhost:8443/par/**');
+
+    expect(page.url()).toContain('code');
+    expect(page.url()).toContain('state');
+
+    await expect(page.locator('#accessToken-0')).not.toBeEmpty();
+  });
 });
 
 test.describe('PAR (Pushed Authorization Request) login tests for PingOne', () => {
@@ -188,5 +214,31 @@ test.describe('PAR (Pushed Authorization Request) login tests for PingOne', () =
     expect(authorizeUrl.searchParams.has('scope')).toBe(false);
     expect(authorizeUrl.searchParams.has('code_challenge')).toBe(false);
     expect(authorizeUrl.searchParams.has('redirect_uri')).toBe(false);
+  });
+
+  test('failed background authorization hides request params in fallback redirect URL', async ({
+    page,
+  }) => {
+    const { navigate, clickWithRedirect } = asyncEvents(page);
+
+    await navigate('/ping-one/?par=true');
+    await page.getByRole('button', { name: 'Get Tokens (Background)' }).click();
+
+    await expect(page.locator('.error')).toContainText('request_uri=');
+    await expect(page.locator('.error')).not.toContainText('scope=');
+    await expect(page.locator('.error')).not.toContainText('state=');
+    await expect(page.locator('.error')).not.toContainText('code_challenge=');
+
+    // Try fallback redirect URL
+    await page.getByRole('link', { name: 'Redirect Link' }).click();
+
+    await page.getByRole('textbox', { name: 'Username' }).fill(pingOneUsername);
+    await page.getByRole('textbox', { name: 'Password' }).fill(pingOnePassword);
+    await clickWithRedirect('Sign On', 'http://localhost:8443/ping-one/**');
+
+    expect(page.url()).toContain('code');
+    expect(page.url()).toContain('state');
+
+    await expect(page.locator('#accessToken-0')).not.toBeEmpty();
   });
 });
