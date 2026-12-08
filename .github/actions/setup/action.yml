@@ -24,6 +24,19 @@ runs:
       run: pnpm config set store-dir ${{ inputs.pnpm-cache-folder }} --global
       shell: bash
 
+    # Make sure the pnpm store path exists so Node.js installation can find it
+    # https://github.com/actions/setup-node/issues/1137#issuecomment-2508963254
+    - name: Verify PNPM Cache Directory
+      shell: bash
+      run: |
+        PNPM_STORE_PATH="$( pnpm store path --silent )"
+        if [ ! -d "$PNPM_STORE_PATH" ]; then
+          echo "PNPM store directory does not exist, creating it."
+          mkdir -p "$PNPM_STORE_PATH"
+        else
+          echo "PNPM store directory exists."
+        fi
+
     - uses: actions/setup-node@v6
       with:
         node-version-file: ${{ inputs.node-version-file }}
@@ -40,23 +53,9 @@ runs:
       env:
         CODECOV_TOKEN: ${{ inputs.CODECOV_TOKEN }}
 
-    - name: Cache Playwright browsers
-      uses: actions/cache@v6
-      with:
-        path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-playwright-${{ hashFiles('**/pnpm-lock.yaml') }}
-        restore-keys: |
-          ${{ runner.os }}-playwright-
-
-    - name: Install Playwright
+    - name: Install Playwright browsers
       shell: bash
-      # Playwright fails to install Chromium on Ubuntu 26.04 x64 because its built-in OS-to-platform mapping
-      # table does not yet recognize the new operating system version, triggering an ERROR: Playwright does
-      # not support chromium on ubuntu26.04-x64 message.
-      # https://github.com/microsoft/playwright/issues/40117
-      run: |
-        export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-x64"
-        pnpm exec playwright install
+      run: pnpm exec playwright install
 
     - name: Set Nx SHAs
       uses: nrwl/nx-set-shas@v4
@@ -65,7 +64,7 @@ runs:
       shell: bash
       run: pnpm nx sync:check
 
-    - name: Run Nx build/lint/test/e2e
+    - name: Run Nx build, lint, test, typecheck, e2e
       run: pnpm exec nx affected -t build lint test typecheck e2e-ci
       shell: bash
 
