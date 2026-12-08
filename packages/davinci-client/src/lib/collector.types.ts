@@ -806,7 +806,7 @@ export interface MetadataError {
 export type MetadataCollectorInputValue = Record<string, unknown> | MetadataError;
 
 /** Wire-safe snapshot of an Error: enumerable, string fields only. */
-export interface RecognizeErrorCause {
+export interface RecognizeErrorRaw {
   name: string;
   message: string;
   stack?: string;
@@ -818,7 +818,7 @@ export interface RecognizeError {
     code: string | number;
     message: string;
     cause?: string;
-    raw?: RecognizeErrorCause;
+    raw?: RecognizeErrorRaw;
   };
 }
 
