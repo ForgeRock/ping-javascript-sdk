@@ -22,6 +22,11 @@ function safeStringify(value: unknown): string {
     return value;
   }
 
+  // JSON.stringify(Error) returns '{}' — flatten to name/message instead.
+  if (value instanceof Error) {
+    return `${value.name}: ${value.message}`;
+  }
+
   try {
     return JSON.stringify(value) ?? String(value);
   } catch {
