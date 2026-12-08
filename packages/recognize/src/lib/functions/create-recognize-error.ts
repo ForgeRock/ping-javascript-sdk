@@ -77,7 +77,7 @@ function toSerializableCause(cause: unknown): RecognizeError['error']['cause'] {
     }
   }
 
-  if (typeof cause === 'string' || typeof cause === 'number' || typeof cause === 'boolean') {
+  if (typeof cause === 'string') {
     return cause;
   }
 
