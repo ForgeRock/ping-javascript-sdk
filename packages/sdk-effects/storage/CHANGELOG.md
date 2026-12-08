@@ -1,5 +1,12 @@
 # @forgerock/storage
 
+## 2.5.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @forgerock/sdk-types@2.5.0
+
 ## 2.4.0
 
 ### Patch Changes

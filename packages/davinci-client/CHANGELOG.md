@@ -1,5 +1,24 @@
 # @forgerock/davinci-client
 
+## 2.5.0
+
+### Minor Changes
+
+- [#869](https://github.com/ForgeRock/ping-javascript-sdk/pull/869) [`170041d`](https://github.com/ForgeRock/ping-javascript-sdk/commit/170041d3d4f37a151cff171621f644cd491df6b5) Thanks [@eugeniobet-ping](https://github.com/eugeniobet-ping)! - Add `RecognizeCollector` to davinci-client for `RECOGNIZE` fields, and add a wire-safe `raw` snapshot to `RecognizeError` in the recognize package.
+
+  The collector's `output.config` is normalized to recognize-client field names (`customer`, `operationID`, flattened `authorizationToken`) instead of the DaVinci wire names (`customerName`, `webSDKOptions.operationId`), so applications can pass the config to `recognize()` directly without remapping.
+
+### Patch Changes
+
+- [#879](https://github.com/ForgeRock/ping-javascript-sdk/pull/879) [`5ff7234`](https://github.com/ForgeRock/ping-javascript-sdk/commit/5ff7234e56a1fdfe0b0c12a94d0e085071de6001) Thanks [@ancheetah](https://github.com/ancheetah)! - Add interaction headers to DaVinci Client `resume` request to fix social login with third party cookies blocked
+- Updated dependencies []:
+  - @forgerock/sdk-logger@2.5.0
+  - @forgerock/sdk-oidc@2.5.0
+  - @forgerock/sdk-request-middleware@2.5.0
+  - @forgerock/storage@2.5.0
+  - @forgerock/sdk-types@2.5.0
+  - @forgerock/sdk-utilities@2.5.0
+
 ## 2.4.0
 
 ### Patch Changes

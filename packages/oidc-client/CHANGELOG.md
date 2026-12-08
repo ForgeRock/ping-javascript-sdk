@@ -1,5 +1,19 @@
 # @forgerock/oidc-client
 
+## 2.5.0
+
+### Patch Changes
+
+- [#882](https://github.com/ForgeRock/ping-javascript-sdk/pull/882) [`95fa079`](https://github.com/ForgeRock/ping-javascript-sdk/commit/95fa0794ebb3b8b88c5d867994583f02de9085be) Thanks [@ancheetah](https://github.com/ancheetah)! - Hides request params in a `request_uri` when initial PAR authorization fails and a fallback redirect URL is generated in the `AuthorizationError` object.
+- Updated dependencies []:
+  - @forgerock/iframe-manager@2.5.0
+  - @forgerock/sdk-logger@2.5.0
+  - @forgerock/sdk-oidc@2.5.0
+  - @forgerock/sdk-request-middleware@2.5.0
+  - @forgerock/storage@2.5.0
+  - @forgerock/sdk-types@2.5.0
+  - @forgerock/sdk-utilities@2.5.0
+
 ## 2.4.0
 
 ### Minor Changes
