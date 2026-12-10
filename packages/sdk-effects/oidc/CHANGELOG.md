@@ -1,5 +1,13 @@
 # @forgerock/sdk-oidc
 
+## 2.5.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @forgerock/sdk-types@2.5.0
+  - @forgerock/sdk-utilities@2.5.0
+
 ## 2.4.0
 
 ### Minor Changes
