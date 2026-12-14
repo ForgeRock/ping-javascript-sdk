@@ -86,7 +86,7 @@
     "@typescript-eslint/typescript-estree": "8.23.0",
     "@typescript-eslint/utils": "^8.13.0",
     "@vitest/coverage-v8": "catalog:vitest",
-    "@vitest/ui": "4.1.11",
+    "@vitest/ui": "4.1.12",
     "conventional-changelog-conventionalcommits": "^8.0.0",
     "cz-conventional-changelog": "^3.3.0",
     "cz-git": "^1.6.1",
@@ -118,7 +118,7 @@
     "typedoc-plugin-rename-defaults": "^0.7.2",
     "typescript": "catalog:",
     "typescript-eslint": "^8.19.0",
-    "verdaccio": "6.5.2",
+    "verdaccio": "6.11.4",
     "vite": "catalog:vite",
     "vitest": "catalog:vitest",
     "vitest-canvas-mock": "catalog:vitest"
@@ -133,21 +133,13 @@
   },
   "pnpm": {
     "overrides": {
-      "rollup": "^4.59.0",
-      "picomatch@>=4": "^4.0.4",
-      "picomatch@<3": "^2.3.2",
-      "fast-uri": "^3.1.8",
-      "qs": "^6.16.0",
       "@opentelemetry/core": "^2.8.0",
-      "brace-expansion@<2": "~1.1.15",
-      "brace-expansion@>=2 <3": "~2.1.1",
-      "brace-expansion@>=3 <4": "~3.0.2",
-      "brace-expansion@>=4": "~5.0.8",
-      "ws": "^8.21.1",
-      "undici": "^7.29.1",
-      "nanoid": "^5.1.16",
-      "postcss": "^8.5.23",
-      "proxy-addr": "^2.0.8"
+      "brace-expansion@<2": "~1.1.20",
+      "brace-expansion@>=2 <3": "~2.1.6",
+      "brace-expansion@>=5": "~5.0.12",
+      "undici": "^7.30.4",
+      "nanoid@>=3 <4": "^3.3.18",
+      "nanoid@>=5": "^5.1.16"
     },
     "onlyBuiltDependencies": ["@evilmartians/lefthook", "@swc/core", "nx"]
   }

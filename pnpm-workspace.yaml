@@ -26,11 +26,11 @@ catalogs:
     '@effect/vitest': '^0.27.0'
     '@effect/opentelemetry': '^0.56.1'
   vitest:
-    vitest: '^4.1.11'
-    '@vitest/coverage-v8': '^4.1.11'
+    vitest: '^4.1.12'
+    '@vitest/coverage-v8': '^4.1.12'
     'vitest-canvas-mock': '^1.1.3'
   vite:
-    vite: '^7.3.6'
+    vite: '^7.3.8'
 
 link-workspace-packages: true
 strict-peer-dependencies: false
