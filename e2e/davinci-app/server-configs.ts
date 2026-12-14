@@ -72,7 +72,7 @@ export const serverConfigs: Record<string, DaVinciConfig> = {
     },
   },
   /**
-   * AutoCollectors: Polling, Metadata, Protect
+   * AutoCollectors: Polling, Metadata
    */
   '31a587ce-9aa4-4f36-a09f-78cd8a0a74a0': {
     clientId: '31a587ce-9aa4-4f36-a09f-78cd8a0a74a0',
@@ -84,15 +84,15 @@ export const serverConfigs: Record<string, DaVinciConfig> = {
     },
   },
   /**
-   * AutoCollectors: Recognize
+   * Proxy Modules: Recognize, Protect
    */
-  '571503d5-ef09-4daf-9c32-478e85a33c9d': {
-    clientId: '571503d5-ef09-4daf-9c32-478e85a33c9d',
+  'f06d5dc8-82d1-4ae6-b6ff-e90325241a1a': {
+    clientId: 'f06d5dc8-82d1-4ae6-b6ff-e90325241a1a',
     redirectUri: window.location.origin + '/',
     scope: 'openid profile email',
     serverConfig: {
       wellknown:
-        'https://auth.pingone.com/ad78d3eb-21dc-42df-80ce-3fef33f528bc/as/.well-known/openid-configuration',
+        'https://auth.pingone.ca/356a254c-cba3-4ade-be1a-860136e8df01/as/.well-known/openid-configuration',
     },
   },
 };
