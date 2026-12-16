@@ -63,6 +63,26 @@ useEffect(() => {
 }, []);
 ```
 
+## TanStack Start
+
+Use `recognizeVite()` in your Vite configuration:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { tanstackStart } from '@tanstack/react-start/plugin/vite';
+import viteReact from '@vitejs/plugin-react';
+import { recognizeVite } from '@forgerock/recognize/vite';
+
+export default defineConfig({
+  plugins: [recognizeVite(), tanstackStart(), viteReact()],
+});
+```
+
+The plugin marks Recognize's loader as a shared chunk, not another application entry point, so
+TanStack Start's single-entry client manifest can consume it. No framework-specific workarounds
+are needed. When using SSR, initialize Recognize after hydration with `useEffect`, as shown above.
+
 ## Next.js / Turbopack
 
 Use `withRecognize()` from `@forgerock/recognize/next`:
