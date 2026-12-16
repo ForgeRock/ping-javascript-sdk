@@ -17,6 +17,11 @@
       "import": "./dist/src/index.js",
       "default": "./dist/src/index.js"
     },
+    "./next": {
+      "types": "./dist/src/next/index.d.ts",
+      "import": "./dist/src/next/index.js",
+      "default": "./dist/src/next/index.js"
+    },
     "./package.json": "./package.json",
     "./types": "./dist/src/types.js",
     "./vite": {
@@ -71,6 +76,11 @@
               "input": "packages/recognize/src/lib/recognize-sdk",
               "glob": "**/*",
               "output": "./src/lib/recognize-sdk"
+            },
+            {
+              "input": "packages/recognize/src/next",
+              "glob": "*.cjs",
+              "output": "./src/next"
             }
           ]
         }

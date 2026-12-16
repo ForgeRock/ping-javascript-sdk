@@ -1,6 +1,6 @@
-# @forgerock/recognize/vite
+# @forgerock/recognize
 
-Vite integration for `@forgerock/recognize`.
+Facial recognition client for the Ping JavaScript SDK.
 
 ## Installation
 
@@ -8,9 +8,9 @@ Vite integration for `@forgerock/recognize`.
 npm install @forgerock/recognize
 ```
 
-## Vite configuration
+## Vite
 
-Add `recognizeVite()` to your Vite configuration:
+Use `recognizeVite()` from `@forgerock/recognize/vite`:
 
 ```ts
 // vite.config.ts
@@ -22,14 +22,13 @@ export default defineConfig({
 });
 ```
 
-During an ES build, Vite emits the loader and the plugin places one copy of each original
-`wasm.wasm` and `wasm.data` beside it. No manual asset copies or URL overrides are needed.
-Explicit runtime URL overrides always take precedence.
+For development, the plugin keeps Recognize out of dependency pre-bundling. In ES application and
+library builds, it places one copy of each original `wasm.wasm` and `wasm.data` beside the generated
+loader. Explicit runtime URL overrides always take precedence.
 
-## React Router framework mode with SSR
+### React Router with SSR
 
-If you are running React Router with SSR enabled, limit the plugin to Vite's client environment,
-since Recognize runs in the browser:
+If you are running React Router with SSR enabled, limit the plugin to Vite's client environment:
 
 ```ts
 // vite.config.ts
@@ -47,7 +46,7 @@ export default defineConfig({
 });
 ```
 
-Initialize Recognize in an effect, after hydration:
+### Initialize Recognize in an effect
 
 ```tsx
 useEffect(() => {
@@ -63,3 +62,27 @@ useEffect(() => {
   return () => client.dispose();
 }, []);
 ```
+
+## Next.js / Turbopack
+
+Use `withRecognize()` from `@forgerock/recognize/next`:
+
+```ts
+// next.config.ts
+import type { NextConfig } from 'next';
+import { withRecognize } from '@forgerock/recognize/next';
+
+const nextConfig: NextConfig = {
+  // Your existing Next.js configuration.
+};
+
+export default withRecognize(nextConfig);
+```
+
+Without existing Next.js options, use `export default withRecognize();`.
+
+The adapter applies the payload handling only to the client build. It emits one copy of the original
+`wasm.wasm` and `wasm.data` into `.next/static/recognize` and supplies browser-valid default asset
+URLs. No public asset copies or URL overrides are needed.
+
+Recognize must still be initialized in a Client Component after hydration, as shown above.
