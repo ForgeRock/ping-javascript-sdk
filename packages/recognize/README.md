@@ -8,7 +8,59 @@ Facial recognition client for the Ping JavaScript SDK.
 npm install @forgerock/recognize
 ```
 
-## Vite
+## Usage
+
+```ts
+import { recognize } from '@forgerock/recognize';
+
+const client = recognize({
+  authorizationToken: 'USER_AUTHORIZATION_FROM_CUSTOMER',
+  customer: 'CUSTOMER_NAME',
+  serviceURL: 'KEYLESS_SERVICE_URL',
+  transactionData: 'DATA_FROM_CUSTOMER_SERVER_TO_BE_SIGNED',
+});
+
+client.subscribe({
+  next: (event) => console.log('[recognize]', event.type, event.detail),
+  error: (err) => console.error('[recognize] error', err),
+  complete: (detail) => console.log('[recognize] complete', detail),
+});
+
+await client.init({
+  mode: 'mount',
+  container: document.getElementById('app'),
+  type: 'auth',
+  username: 'USERNAME',
+});
+
+// When done
+client.dispose();
+```
+
+## Configuration
+
+| Option                     | Type       | Required | Description                    |
+| -------------------------- | ---------- | -------- | ------------------------------ |
+| `customer`                 | `string`   | Yes      | Customer identifier            |
+| `serviceURL`               | `string`   | Yes      | URL of the recognition service |
+| `authorizationToken`       | `string`   | No       | Authorization token            |
+| `lang`                     | `string`   | No       | Language code for the UI       |
+| `theme`                    | `unknown`  | No       | Theme object                   |
+| `disableSteps`             | `string[]` | No       | Steps to skip in the flow      |
+| `enableCameraFlash`        | `boolean`  | No       | Enable camera flash            |
+| `enableCameraInstructions` | `boolean`  | No       | Show camera instructions       |
+| `disableLogger`            | `boolean`  | No       | Disable internal logging       |
+| `disablePoweredBy`         | `boolean`  | No       | Hide the "Powered by" badge    |
+| `enableWasmPthreads`       | `boolean`  | No       | Enable WASM pthreads           |
+| `operationID`              | `string`   | No       | Custom operation ID            |
+| `transactionData`          | `string`   | No       | Transaction data string        |
+
+## Bundler and framework integrations
+
+These integrations are optional. They are only needed when bundling Recognize with the corresponding
+tool; they are not required to use `recognize()` directly.
+
+### Vite
 
 Use `recognizeVite()` from `@forgerock/recognize/vite`:
 
@@ -22,11 +74,11 @@ export default defineConfig({
 });
 ```
 
-For development, the plugin keeps Recognize out of dependency pre-bundling. In ES application and
+In development, the plugin keeps Recognize out of dependency pre-bundling. In ES application and
 library builds, it places one copy of each original `wasm.wasm` and `wasm.data` beside the generated
 loader. Explicit runtime URL overrides always take precedence.
 
-### React Router with SSR
+#### React Router with SSR
 
 If you are running React Router with SSR enabled, limit the plugin to Vite's client environment:
 
@@ -46,7 +98,7 @@ export default defineConfig({
 });
 ```
 
-### Initialize Recognize in an effect
+Initialize Recognize after hydration with `useEffect`:
 
 ```tsx
 useEffect(() => {
@@ -63,7 +115,7 @@ useEffect(() => {
 }, []);
 ```
 
-## TanStack Start
+### TanStack Start
 
 Use `recognizeVite()` in your Vite configuration:
 
@@ -79,11 +131,12 @@ export default defineConfig({
 });
 ```
 
-The plugin marks Recognize's loader as a shared chunk, not another application entry point, so
-TanStack Start's single-entry client manifest can consume it. No framework-specific workarounds
-are needed. When using SSR, initialize Recognize after hydration with `useEffect`, as shown above.
+The plugin identifies Recognize's loader as a shared chunk, rather than another application entry
+point, so TanStack Start's single-entry client manifest can consume it. No framework-specific
+workarounds are needed. With SSR, initialize Recognize after hydration as shown in the React Router
+example above.
 
-## Next.js / Turbopack
+### Next.js / Turbopack
 
 Use `withRecognize()` from `@forgerock/recognize/next`:
 
@@ -101,11 +154,11 @@ export default withRecognize(nextConfig);
 
 Without existing Next.js options, use `export default withRecognize();`.
 
-The adapter applies the payload handling only to the client build. It emits one copy of the original
-`wasm.wasm` and `wasm.data` into `.next/static/recognize` and supplies browser-valid default asset
-URLs. No public asset copies or URL overrides are needed.
+The adapter applies payload handling only to the client build. It emits one copy of the original
+`wasm.wasm` and `wasm.data` in `.next/static/recognize` and supplies browser-valid default URLs. No
+public asset copies or URL overrides are needed.
 
-Initialize Recognize only in a Client Component after hydration:
+Recognize must be initialized in a Client Component after hydration:
 
 ```tsx
 // components/recognize-client.tsx
