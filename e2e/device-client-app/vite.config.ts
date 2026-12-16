@@ -1,4 +1,5 @@
 /// <reference types='vitest' />
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import * as path from 'path';
 import { defineConfig } from 'vite';
 
@@ -25,7 +26,7 @@ export default defineConfig(() => ({
       'Access-Control-Allow-Origin': 'http://localhost:8443',
     },
   },
-  plugins: [],
+  plugins: [nxReadySignal()],
   // Uncomment this if you are using workers.
   // worker: {
   //  plugins: [ nxViteTsPaths() ],

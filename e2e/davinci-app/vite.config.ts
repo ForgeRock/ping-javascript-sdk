@@ -4,10 +4,12 @@
  * This software may be modified and distributed under the terms
  * of the MIT license. See the LICENSE file for details.
  */
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import * as path from 'path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  plugins: [nxReadySignal()],
   root: __dirname,
   build: {
     outDir: './dist',
