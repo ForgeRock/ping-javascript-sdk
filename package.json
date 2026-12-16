@@ -103,7 +103,7 @@
     "jsonc-eslint-parser": "^2.1.0",
     "madge": "8.0.0",
     "nx": "24.1.1",
-    "pkg-pr-new": "^0.0.67",
+    "pkg-pr-new": "0.0.95",
     "playwright": "^1.61.0",
     "prettier": "^3.2.5",
     "shx": "^0.4.0",
@@ -133,13 +133,9 @@
   },
   "pnpm": {
     "overrides": {
-      "@opentelemetry/core": "^2.8.0",
-      "brace-expansion@<2": "~1.1.20",
-      "brace-expansion@>=2 <3": "~2.1.6",
-      "brace-expansion@>=5": "~5.0.12",
       "undici": "^7.30.4",
-      "nanoid@>=3 <4": "^3.3.18",
-      "nanoid@>=5": "^5.1.16"
+      "@microsoft/api-extractor>semver": "~7.8.6",
+      "@rushstack/node-core-library>semver": "~7.8.6"
     },
     "onlyBuiltDependencies": ["@evilmartians/lefthook", "@swc/core", "nx"]
   },
