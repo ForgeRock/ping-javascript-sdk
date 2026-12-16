@@ -1,6 +1,6 @@
-# @forgerock/recognize
+# @forgerock/recognize/vite
 
-Facial recognition client for the Ping JavaScript SDK.
+Vite integration for `@forgerock/recognize`.
 
 ## Installation
 
@@ -8,49 +8,58 @@ Facial recognition client for the Ping JavaScript SDK.
 npm install @forgerock/recognize
 ```
 
-## Usage
+## Vite configuration
+
+Add `recognizeVite()` to your Vite configuration:
 
 ```ts
-import { recognize } from '@forgerock/recognize';
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { recognizeVite } from '@forgerock/recognize/vite';
 
-const client = recognize({
-  authorizationToken: 'USER_AUTHORIZATION_FROM_CUSTOMER',
-  customer: 'CUSTOMER_NAME',
-  serviceURL: 'KEYLESS_SERVICE_URL',
-  transactionData: 'DATA_FROM_CUSTOMER_SERVER_TO_BE_SIGNED',
+export default defineConfig({
+  plugins: [recognizeVite()],
 });
-
-client.subscribe({
-  next: (event) => console.log('[recognize]', event.type, event.detail),
-  error: (err) => console.error('[recognize] error', err),
-  complete: (detail) => console.log('[recognize] complete', detail),
-});
-
-await client.init({
-  mode: 'mount',
-  container: document.getElementById('app'),
-  type: 'auth',
-  username: 'USERNAME',
-});
-
-// When done
-client.dispose();
 ```
 
-## Configuration
+During an ES build, Vite emits the loader and the plugin places one copy of each original
+`wasm.wasm` and `wasm.data` beside it. No manual asset copies or URL overrides are needed.
+Explicit runtime URL overrides always take precedence.
 
-| Option                     | Type       | Required | Description                    |
-| -------------------------- | ---------- | -------- | ------------------------------ |
-| `customer`                 | `string`   | Yes      | Customer identifier            |
-| `serviceURL`               | `string`   | Yes      | URL of the recognition service |
-| `authorizationToken`       | `string`   | No       | Authorization token            |
-| `lang`                     | `string`   | No       | Language code for the UI       |
-| `theme`                    | `unknown`  | No       | Theme object                   |
-| `disableSteps`             | `string[]` | No       | Steps to skip in the flow      |
-| `enableCameraFlash`        | `boolean`  | No       | Enable camera flash            |
-| `enableCameraInstructions` | `boolean`  | No       | Show camera instructions       |
-| `disableLogger`            | `boolean`  | No       | Disable internal logging       |
-| `disablePoweredBy`         | `boolean`  | No       | Hide the "Powered by" badge    |
-| `enableWasmPthreads`       | `boolean`  | No       | Enable WASM pthreads           |
-| `operationID`              | `string`   | No       | Custom operation ID            |
-| `transactionData`          | `string`   | No       | Transaction data string        |
+## React Router framework mode with SSR
+
+If you are running React Router with SSR enabled, limit the plugin to Vite's client environment,
+since Recognize runs in the browser:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { reactRouter } from '@react-router/dev/vite';
+import { recognizeVite } from '@forgerock/recognize/vite';
+
+const recognize = recognizeVite();
+
+export default defineConfig({
+  plugins: [
+    { ...recognize, applyToEnvironment: (environment) => environment.name === 'client' },
+    reactRouter(),
+  ],
+});
+```
+
+Initialize Recognize in an effect, after hydration:
+
+```tsx
+useEffect(() => {
+  const client = recognize(config);
+
+  void client.init({
+    container: container.current,
+    mode: 'mount',
+    type: 'auth',
+    username: 'USERNAME',
+  });
+
+  return () => client.dispose();
+}, []);
+```
