@@ -26,8 +26,8 @@ catalogs:
     '@effect/vitest': '^0.27.0'
     '@effect/opentelemetry': '^0.56.1'
   vitest:
-    vitest: '^4.1.12'
-    '@vitest/coverage-v8': '^4.1.12'
+    vitest: '5.1.2'
+    '@vitest/coverage-v8': '5.1.2'
     'vitest-canvas-mock': '^1.1.3'
   vite:
     vite: '^7.3.8'
