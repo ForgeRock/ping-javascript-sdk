@@ -85,4 +85,26 @@ The adapter applies the payload handling only to the client build. It emits one 
 `wasm.wasm` and `wasm.data` into `.next/static/recognize` and supplies browser-valid default asset
 URLs. No public asset copies or URL overrides are needed.
 
-Recognize must still be initialized in a Client Component after hydration, as shown above.
+Initialize Recognize only in a Client Component after hydration:
+
+```tsx
+// components/recognize-client.tsx
+'use client';
+
+import { useEffect } from 'react';
+import { recognize } from '@forgerock/recognize';
+
+// Inside your component:
+useEffect(() => {
+  const client = recognize(config);
+
+  void client.init({
+    container: container.current,
+    mode: 'mount',
+    type: 'auth',
+    username: 'USERNAME',
+  });
+
+  return () => client.dispose();
+}, []);
+```

@@ -210,6 +210,19 @@ describe('generateBundle hook', () => {
     expect(emitted[1]?.source?.equals(data)).toBe(true);
   });
 
+  it('marks the Recognize loader as a shared chunk, not an application entry', () => {
+    const loader = { ...loaderChunk('assets/wasm-abc.js', loaderId), isEntry: true };
+    const applicationEntry = {
+      ...loaderChunk('index.js', join(PACKAGE_ROOT, 'src/pages/index.js')),
+      isEntry: true,
+    };
+
+    runGenerateBundle(createPlugin(), { loader, application: applicationEntry });
+
+    expect(loader.isEntry).toBe(false);
+    expect(applicationEntry.isEntry).toBe(true);
+  });
+
   it('supports a root-level loader and nested output directories', () => {
     const emitted = runGenerateBundle(createPlugin(), {
       'wasm.js': loaderChunk('wasm.js', loaderId),

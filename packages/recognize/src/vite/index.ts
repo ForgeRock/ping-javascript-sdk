@@ -109,6 +109,10 @@ export function recognizeVite(): Plugin {
         );
         if (!loaderModule) continue;
 
+        // Recognize's loader is a shared chunk, never an application entry point.
+        // Marking it this way also lets single-entry framework manifests consume it.
+        output.isEntry = false;
+
         const directory = posix.dirname(output.fileName);
         if (done.has(directory)) continue;
         done.add(directory);
