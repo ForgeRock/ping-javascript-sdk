@@ -22,10 +22,7 @@ describe('withRecognize', () => {
       },
     };
     const result = withRecognize(original);
-    const rules = result.turbopack?.rules as Record<
-      string,
-      { condition: string; loaders: string[]; as: string }
-    >;
+    const rules = result.turbopack?.rules as Record<string, unknown>;
 
     expect(result.assetPrefix).toBe('/custom/');
     expect(result.turbopack?.root).toBe('/workspace');
@@ -35,7 +32,7 @@ describe('withRecognize', () => {
       loaders: [expect.stringMatching(/[\\/]turbopack-loader\.cjs$/)],
       as: '*.js',
     });
-    expect(original.turbopack.rules['**/defs/constants.js']).toBeUndefined();
+    expect(original.turbopack.rules).not.toHaveProperty('**/defs/constants.js');
   });
 
   it('also works with the default empty configuration', () => {
