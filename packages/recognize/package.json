@@ -17,8 +17,18 @@
       "import": "./dist/src/index.js",
       "default": "./dist/src/index.js"
     },
+    "./next": {
+      "types": "./dist/src/next/index.d.ts",
+      "import": "./dist/src/next/index.js",
+      "default": "./dist/src/next/index.js"
+    },
     "./package.json": "./package.json",
-    "./types": "./dist/src/types.js"
+    "./types": "./dist/src/types.js",
+    "./vite": {
+      "types": "./dist/src/vite/index.d.ts",
+      "import": "./dist/src/vite/index.js",
+      "default": "./dist/src/vite/index.js"
+    }
   },
   "main": "./dist/src/index.js",
   "module": "./dist/src/index.js",
@@ -32,8 +42,17 @@
   "dependencies": {
     "@aracna/core": "^1.5.0"
   },
+  "peerDependencies": {
+    "vite": "catalog:vite"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@aracna/web-components": "^1.1.18"
+    "@aracna/web-components": "^1.1.18",
+    "vite": "catalog:vite"
   },
   "publishConfig": {
     "access": "public"
@@ -41,6 +60,9 @@
   "nx": {
     "tags": ["scope:package"],
     "targets": {
+      "nxTest": {
+        "dependsOn": ["build"]
+      },
       "build": {
         "executor": "@nx/js:tsc",
         "outputs": ["{options.outputPath}"],
@@ -54,6 +76,11 @@
               "input": "packages/recognize/src/lib/recognize-sdk",
               "glob": "**/*",
               "output": "./src/lib/recognize-sdk"
+            },
+            {
+              "input": "packages/recognize/src/next",
+              "glob": "*.cjs",
+              "output": "./src/next"
             }
           ]
         }
