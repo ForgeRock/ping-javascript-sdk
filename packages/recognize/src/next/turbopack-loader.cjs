@@ -35,7 +35,13 @@ module.exports = function recognizeTurbopackLoader(source) {
   const resource = this.resourcePath.replace(/\\/g, '/');
   if (!ownsModule(resource)) return source;
 
-  const outputDirectory = join(process.cwd(), '.next/static/recognize');
+  const { development = false, distDir = '.next' } = this.getOptions();
+  const outputDirectory = join(
+    process.cwd(),
+    distDir,
+    development ? 'dev/static' : 'static',
+    'recognize',
+  );
   mkdirSync(outputDirectory, { recursive: true });
 
   let transformed = source;

@@ -37,10 +37,12 @@ interface Emitted {
 }
 interface HookContext {
   emitFile(file: Emitted): string;
+  environment: { config: { consumer: string } };
 }
 /** The hooks under test, typed narrowly instead of Vite's broad `ObjectHook` unions. */
 interface TestPlugin {
   name: string;
+  applyToEnvironment(environment: { name: string }): boolean;
   config(
     config: object,
     env: { command: 'build' | 'serve'; mode: string },
@@ -72,7 +74,14 @@ function runTransform(plugin: TestPlugin, code: string, id: string) {
   const emitFile = vi.fn((file: Emitted) =>
     file.type === 'chunk' ? 'LOADER' : file.name === 'wasm.wasm' ? 'WASM' : 'DATA',
   );
-  return { result: plugin.transform.call({ emitFile }, code, id), emitFile };
+  return {
+    result: plugin.transform.call(
+      { emitFile, environment: { config: { consumer: 'client' } } },
+      code,
+      id,
+    ),
+    emitFile,
+  };
 }
 
 function runGenerateBundle(plugin: TestPlugin, bundle: Record<string, unknown>): Emitted[] {
@@ -81,7 +90,11 @@ function runGenerateBundle(plugin: TestPlugin, bundle: Record<string, unknown>):
     emitted.push(file);
     return 'REF';
   };
-  plugin.generateBundle.call({ emitFile }, {}, bundle);
+  plugin.generateBundle.call(
+    { emitFile, environment: { config: { consumer: 'client' } } },
+    {},
+    bundle,
+  );
   return emitted;
 }
 
@@ -123,6 +136,49 @@ describe('config hook', () => {
 });
 
 describe('transform hook', () => {
+  it.each(['index.js', 'wasm.js'])(
+    'hides a Node-style process only within the vendored development client %s',
+    (file) => {
+      const lib = makePackage(join(temp, 'pkg'), '@forgerock/recognize', 'dist');
+      const source = 'globalThis.sdkReady = true; globalThis.sdkProcess = globalThis.process;';
+      const runtimeId = `${join(lib, 'recognize-sdk', file)}?v=development`;
+      const plugin = createPlugin('serve');
+      const context = (consumer: string): HookContext => ({
+        emitFile: () => 'REF',
+        environment: { config: { consumer } },
+      });
+
+      expect(plugin.applyToEnvironment({ name: 'client' })).toBe(true);
+      expect(plugin.applyToEnvironment({ name: 'ssr' })).toBe(false);
+
+      const result = plugin.transform.call(context('client'), source, runtimeId);
+      expect(result?.code).toContain('const globalThis = new Proxy(');
+      expect(result?.code).toContain("key === 'process' ? undefined");
+      expect(result?.code).toContain('Reflect.get(target, key, target)');
+      expect(result?.code.endsWith(source)).toBe(true);
+
+      const syntheticProcess = { env: { TSS_SHELL: 'true' } };
+      const windowMock = { process: syntheticProcess };
+      new Function('window', result?.code ?? '')(windowMock);
+      expect(windowMock.process).toBe(syntheticProcess);
+      expect(windowMock).toMatchObject({ sdkReady: true, sdkProcess: undefined });
+
+      expect(plugin.transform.call(context('server'), source, runtimeId)).toBeNull();
+      expect(createPlugin().transform.call(context('client'), source, runtimeId)).toBeNull();
+    },
+  );
+
+  it('does not isolate a runtime belonging to another package', () => {
+    const lib = makePackage(join(temp, 'other'), 'some-other-package', 'dist');
+    expect(
+      runTransform(
+        createPlugin('serve'),
+        'globalThis.sdkReady = true;',
+        join(lib, 'recognize-sdk/index.js'),
+      ).result,
+    ).toBeNull();
+  });
+
   it('does nothing outside a build', () => {
     const lib = makePackage(join(temp, 'pkg'), '@forgerock/recognize', 'src');
     const { result, emitFile } = runTransform(

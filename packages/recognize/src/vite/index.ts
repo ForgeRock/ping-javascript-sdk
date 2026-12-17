@@ -14,7 +14,16 @@ import type { Plugin } from 'vite';
 
 const PACKAGE_NAME = '@forgerock/recognize';
 const DEFAULTS_MODULE = '/src/lib/defs/constants.js';
+const RUNTIME_MODULE = '/src/lib/recognize-sdk/index.js';
 const LOADER_MODULE = '/src/lib/recognize-sdk/wasm.js';
+const DEV_CLIENT_GLOBALS = [
+  'const __forgerockRecognizeGlobal = window;',
+  'const globalThis = new Proxy(__forgerockRecognizeGlobal, {',
+  '  get(target, key) {',
+  "    return key === 'process' ? undefined : Reflect.get(target, key, target);",
+  '  },',
+  '});',
+].join('\n');
 /** The SDK's default URL declarations and the vendored file each one points at. */
 const DEFAULTS = [
   ['DEFAULT_WASM_BINARY_URL', 'wasm.wasm'],
@@ -66,13 +75,28 @@ export function recognizeVite(): Plugin {
   return {
     name: '@forgerock/recognize:vite',
 
+    applyToEnvironment: (environment) => environment.name === 'client',
+
     config(_config, { command }) {
       isBuild = command === 'build';
       return isBuild ? undefined : { optimizeDeps: { exclude: [PACKAGE_NAME] } };
     },
 
     transform(code, id) {
-      const normalizedId = id.replace(/\\/g, '/');
+      // Native package modules carry a cache-busting query in Vite development.
+      const normalizedId = id.replace(/[?#].*$/, '').replace(/\\/g, '/');
+      if (
+        !isBuild &&
+        this.environment.config.consumer === 'client' &&
+        (isRecognizeModule(normalizedId, RUNTIME_MODULE) ||
+          isRecognizeModule(normalizedId, LOADER_MODULE))
+      ) {
+        // Some SSR dev clients expose `process.env`. The vendored runtime captures
+        // globalThis and mistakes that object for Node. Hide only the property within
+        // this module, preserving both the actual global and the vendored function
+        // bodies: changing those bodies would activate the SDK's integrity checks.
+        return { code: `${DEV_CLIENT_GLOBALS}\n${code}`, map: null };
+      }
       if (!isBuild || !isRecognizeModule(normalizedId, DEFAULTS_MODULE)) return null;
 
       const present = DEFAULTS.filter(([name, file]) => code.includes(declaration(name, file)));

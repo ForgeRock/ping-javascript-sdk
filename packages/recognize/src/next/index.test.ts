@@ -13,9 +13,15 @@
 import { withRecognize } from './index.js';
 
 describe('withRecognize', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('adds only the browser-only Recognize loader and preserves existing configuration', () => {
+    vi.stubEnv('NODE_ENV', 'development');
     const original = {
       assetPrefix: '/custom/',
+      distDir: 'build-output',
       turbopack: {
         root: '/workspace',
         rules: { '*.css': { loaders: ['existing-loader'] } },
@@ -29,7 +35,12 @@ describe('withRecognize', () => {
     expect(rules['*.css']).toEqual({ loaders: ['existing-loader'] });
     expect(rules['**/defs/constants.js']).toEqual({
       condition: 'browser',
-      loaders: [expect.stringMatching(/[\\/]turbopack-loader\.cjs$/)],
+      loaders: [
+        {
+          loader: expect.stringMatching(/[\\/]turbopack-loader\.cjs$/),
+          options: { development: true, distDir: 'build-output' },
+        },
+      ],
       as: '*.js',
     });
     expect(original.turbopack.rules).not.toHaveProperty('**/defs/constants.js');

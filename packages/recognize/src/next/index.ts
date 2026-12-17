@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const loader = fileURLToPath(new URL('./turbopack-loader.cjs', import.meta.url));
 
 type RecognizeNextConfig = {
+  distDir?: string;
   turbopack?: {
     rules?: Record<string, unknown>;
   };
@@ -23,7 +24,15 @@ export function withRecognize<T extends RecognizeNextConfig>(nextConfig: T = {} 
 
   rules['**/defs/constants.js'] = {
     condition: 'browser',
-    loaders: [loader],
+    loaders: [
+      {
+        loader,
+        options: {
+          development: process.env.NODE_ENV === 'development',
+          distDir: nextConfig.distDir ?? '.next',
+        },
+      },
+    ],
     as: '*.js',
   };
 

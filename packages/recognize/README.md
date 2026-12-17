@@ -80,7 +80,7 @@ loader. Explicit runtime URL overrides always take precedence.
 
 #### React Router with SSR
 
-If you are running React Router with SSR enabled, limit the plugin to Vite's client environment:
+The plugin automatically runs only in Vite's client environment:
 
 ```ts
 // vite.config.ts
@@ -88,13 +88,8 @@ import { defineConfig } from 'vite';
 import { reactRouter } from '@react-router/dev/vite';
 import { recognizeVite } from '@forgerock/recognize/vite';
 
-const recognize = recognizeVite();
-
 export default defineConfig({
-  plugins: [
-    { ...recognize, applyToEnvironment: (environment) => environment.name === 'client' },
-    reactRouter(),
-  ],
+  plugins: [recognizeVite(), reactRouter()],
 });
 ```
 
@@ -155,8 +150,9 @@ export default withRecognize(nextConfig);
 Without existing Next.js options, use `export default withRecognize();`.
 
 The adapter applies payload handling only to the client build. It emits one copy of the original
-`wasm.wasm` and `wasm.data` in `.next/static/recognize` and supplies browser-valid default URLs. No
-public asset copies or URL overrides are needed.
+`wasm.wasm` and `wasm.data` in `distDir/dev/static/recognize` during development and in
+`distDir/static/recognize` during production. `distDir` defaults to `.next`; the adapter supplies
+browser-valid default URLs. No public asset copies or URL overrides are needed.
 
 Recognize must be initialized in a Client Component after hydration:
 
