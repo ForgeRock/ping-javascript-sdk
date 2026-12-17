@@ -9,15 +9,7 @@
 
 /// <reference types="vitest/globals" />
 
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,6 +32,7 @@ interface Emitted {
   type: string;
   fileName?: string;
   source?: Buffer;
+  name?: string;
   id?: string;
 }
 interface HookContext {
@@ -63,6 +56,8 @@ function makePackage(root: string, name: string, layout: 'src' | 'dist'): string
   const lib = join(root, layout === 'src' ? 'src/lib' : 'dist/src/lib');
   mkdirSync(join(lib, 'defs'), { recursive: true });
   mkdirSync(join(lib, 'recognize-sdk'), { recursive: true });
+  writeFileSync(join(lib, 'recognize-sdk/wasm.wasm'), 'wasm');
+  writeFileSync(join(lib, 'recognize-sdk/wasm.data'), 'data');
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name }));
   return lib;
 }
@@ -74,7 +69,9 @@ function createPlugin(command: 'build' | 'serve' = 'build'): TestPlugin {
 }
 
 function runTransform(plugin: TestPlugin, code: string, id: string) {
-  const emitFile = vi.fn(() => 'REF123');
+  const emitFile = vi.fn((file: Emitted) =>
+    file.type === 'chunk' ? 'LOADER' : file.name === 'wasm.wasm' ? 'WASM' : 'DATA',
+  );
   return { result: plugin.transform.call({ emitFile }, code, id), emitFile };
 }
 
@@ -162,17 +159,26 @@ describe('transform hook', () => {
       join(lib, 'defs/constants.js'),
     );
 
-    expect(emitFile).toHaveBeenCalledWith({
+    expect(emitFile).toHaveBeenNthCalledWith(1, {
       type: 'chunk',
       id: join(lib, 'recognize-sdk/wasm.js'),
     });
-    const loader = 'new URL(import.meta.ROLLUP_FILE_URL_REF123, import.meta.url)';
+    expect(emitFile).toHaveBeenNthCalledWith(2, {
+      type: 'asset',
+      name: 'wasm.wasm',
+      source: Buffer.from('wasm'),
+    });
+    expect(emitFile).toHaveBeenNthCalledWith(3, {
+      type: 'asset',
+      name: 'wasm.data',
+      source: Buffer.from('data'),
+    });
     expect(result?.code).toBe(
       [
         'const keep = 1;',
-        `export const DEFAULT_WASM_BINARY_URL = new URL('wasm.wasm', ${loader}).href;`,
-        `export const DEFAULT_WASM_DATA_URL = new URL('wasm.data', ${loader}).href;`,
-        `export const DEFAULT_WASM_SCRIPT_URL = ${loader}.href;`,
+        'export const DEFAULT_WASM_BINARY_URL = new URL(import.meta.ROLLUP_FILE_URL_WASM, import.meta.url).href;',
+        'export const DEFAULT_WASM_DATA_URL = new URL(import.meta.ROLLUP_FILE_URL_DATA, import.meta.url).href;',
+        'export const DEFAULT_WASM_SCRIPT_URL = new URL(import.meta.ROLLUP_FILE_URL_LOADER, import.meta.url).href;',
         'export { keep };',
         '',
       ].join('\n'),
@@ -195,19 +201,15 @@ describe('transform hook', () => {
 });
 
 describe('generateBundle hook', () => {
-  const wasm = readFileSync(join(SDK, 'wasm.wasm'));
-  const data = readFileSync(join(SDK, 'wasm.data'));
   const loaderId = join(SDK, 'wasm.js');
 
-  it('emits byte-identical payloads beside the loader chunk, once per directory', () => {
+  it('does not emit loader-relative payload copies', () => {
     const emitted = runGenerateBundle(createPlugin(), {
       'assets/wasm-abc.js': loaderChunk('assets/wasm-abc.js', loaderId),
       'assets/wasm-dup.js': loaderChunk('assets/wasm-dup.js', loaderId),
     });
 
-    expect(emitted.map((file) => file.fileName)).toEqual(['assets/wasm.wasm', 'assets/wasm.data']);
-    expect(emitted[0]?.source?.equals(wasm)).toBe(true);
-    expect(emitted[1]?.source?.equals(data)).toBe(true);
+    expect(emitted).toEqual([]);
   });
 
   it('marks the Recognize loader as a shared chunk, not an application entry', () => {
@@ -223,18 +225,14 @@ describe('generateBundle hook', () => {
     expect(applicationEntry.isEntry).toBe(true);
   });
 
-  it('supports a root-level loader and nested output directories', () => {
-    const emitted = runGenerateBundle(createPlugin(), {
-      'wasm.js': loaderChunk('wasm.js', loaderId),
-      'a/b/wasm-1.js': loaderChunk('a/b/wasm-1.js', loaderId),
-    });
+  it('marks root-level and nested loader chunks without emitting directory copies', () => {
+    const root = { ...loaderChunk('wasm.js', loaderId), isEntry: true };
+    const nested = { ...loaderChunk('a/b/wasm-1.js', loaderId), isEntry: true };
+    const emitted = runGenerateBundle(createPlugin(), { root, nested });
 
-    expect(emitted.map((file) => file.fileName)).toEqual([
-      'wasm.wasm',
-      'wasm.data',
-      'a/b/wasm.wasm',
-      'a/b/wasm.data',
-    ]);
+    expect(root.isEntry).toBe(false);
+    expect(nested.isEntry).toBe(false);
+    expect(emitted).toEqual([]);
   });
 
   it('emits nothing for unrelated chunks, the pthread loader, assets or other packages', () => {

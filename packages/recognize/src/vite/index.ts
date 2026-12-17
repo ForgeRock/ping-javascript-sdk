@@ -8,15 +8,13 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, join, posix, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import type { Plugin } from 'vite';
 
 const PACKAGE_NAME = '@forgerock/recognize';
 const DEFAULTS_MODULE = '/src/lib/defs/constants.js';
 const LOADER_MODULE = '/src/lib/recognize-sdk/wasm.js';
-const PAYLOADS = ['wasm.wasm', 'wasm.data'] as const;
-
 /** The SDK's default URL declarations and the vendored file each one points at. */
 const DEFAULTS = [
   ['DEFAULT_WASM_BINARY_URL', 'wasm.wasm'],
@@ -54,9 +52,10 @@ function isRecognizeModule(normalizedId: string, suffix: string): boolean {
  *
  * Vite's library mode inlines the SDK's default asset URLs as `data:` URIs, and the
  * Emscripten loader looks for `wasm.wasm` and `wasm.data` next to itself. In a build
- * this plugin points the three default URLs at the loader chunk Rollup already emits,
- * and places one byte-identical copy of each payload beside that chunk. The loader and
- * the vendored SDK files are never modified.
+ * this plugin emits the payloads as Rollup assets and points all three default URLs at
+ * their emitted files. Rollup turns those references into concrete asset URLs, allowing
+ * a downstream Vite build to discover and emit them again. The loader and the vendored
+ * SDK files are never modified.
  *
  * In development it only keeps `@forgerock/recognize` out of dependency pre-bundling,
  * which would otherwise move the loader away from its payloads.
@@ -79,28 +78,33 @@ export function recognizeVite(): Plugin {
       const present = DEFAULTS.filter(([name, file]) => code.includes(declaration(name, file)));
       if (present.length === 0) return null;
 
-      // Referencing the loader by chunk means the default URLs and the SDK's own
+      // Referencing the loader by chunk means the default script URL and the SDK's own
       // dynamic import share a single emitted file, so nothing is duplicated.
+      const sdkDirectory = join(dirname(normalizedId), '../recognize-sdk');
       const loader = this.emitFile({
         type: 'chunk',
-        id: join(dirname(normalizedId), '../recognize-sdk/wasm.js'),
+        id: join(sdkDirectory, 'wasm.js'),
       });
-      const loaderUrl = `new URL(import.meta.ROLLUP_FILE_URL_${loader}, import.meta.url)`;
 
       let transformed = code;
       for (const [name, file] of present) {
-        const url = file === 'wasm.js' ? loaderUrl : `new URL('${file}', ${loaderUrl})`;
+        const reference =
+          file === 'wasm.js'
+            ? loader
+            : this.emitFile({
+                type: 'asset',
+                name: file,
+                source: readFileSync(join(sdkDirectory, file)),
+              });
         transformed = transformed.replace(
           declaration(name, file),
-          `export const ${name} = ${url}.href;`,
+          `export const ${name} = new URL(import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url).href;`,
         );
       }
       return { code: transformed, map: null };
     },
 
     generateBundle(_options, bundle) {
-      const done = new Set<string>();
-
       for (const output of Object.values(bundle)) {
         if (output.type !== 'chunk') continue;
 
@@ -112,18 +116,6 @@ export function recognizeVite(): Plugin {
         // Recognize's loader is a shared chunk, never an application entry point.
         // Marking it this way also lets single-entry framework manifests consume it.
         output.isEntry = false;
-
-        const directory = posix.dirname(output.fileName);
-        if (done.has(directory)) continue;
-        done.add(directory);
-
-        for (const file of PAYLOADS) {
-          this.emitFile({
-            type: 'asset',
-            fileName: directory === '.' ? file : posix.join(directory, file),
-            source: readFileSync(join(dirname(loaderModule), file)),
-          });
-        }
       }
     },
   };

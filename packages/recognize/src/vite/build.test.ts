@@ -12,7 +12,7 @@
 
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { build } from 'vite';
 
 import { recognizeVite } from './index.js';
@@ -39,6 +39,86 @@ describe('recognizeVite Vite build', () => {
   afterAll(() => {
     rmSync(temp, { recursive: true, force: true });
   });
+
+  it('keeps payload URLs discoverable through a downstream build without the plugin', async () => {
+    const libraryEntry = join(temp, 'downstream-library.js');
+    writeFileSync(
+      libraryEntry,
+      `import { recognize } from ${JSON.stringify(join(PACKAGE_ROOT, 'dist/src/index.js'))};
+window.__test = recognize;
+export { recognize };
+`,
+    );
+    const libraryDir = join(temp, 'downstream-widget');
+
+    await build({
+      root: temp,
+      logLevel: 'silent',
+      configFile: false,
+      plugins: [recognizeVite()],
+      build: {
+        outDir: libraryDir,
+        emptyOutDir: true,
+        target: 'esnext',
+        minify: false,
+        lib: { entry: libraryEntry, formats: ['es'], fileName: 'main' },
+      },
+    });
+
+    const consumerEntry = join(temp, 'downstream-consumer.js');
+    writeFileSync(
+      consumerEntry,
+      `import { recognize } from './downstream-widget/main.mjs';
+window.__test = recognize;
+`,
+    );
+    const consumerDir = join(temp, 'downstream-app');
+
+    await build({
+      root: temp,
+      logLevel: 'silent',
+      configFile: false,
+      build: {
+        outDir: consumerDir,
+        emptyOutDir: true,
+        target: 'esnext',
+        minify: false,
+        rollupOptions: { input: consumerEntry },
+      },
+    });
+
+    const files = listFiles(consumerDir);
+    const wasmFiles = files.filter((file) => file.endsWith('.wasm'));
+    const dataFiles = files.filter((file) => file.endsWith('.data'));
+    expect(wasmFiles).toHaveLength(1);
+    expect(dataFiles).toHaveLength(1);
+    expect(
+      readFileSync(join(consumerDir, wasmFiles[0] ?? '')).equals(
+        readFileSync(join(SDK, 'wasm.wasm')),
+      ),
+    ).toBe(true);
+    expect(
+      readFileSync(join(consumerDir, dataFiles[0] ?? '')).equals(
+        readFileSync(join(SDK, 'wasm.data')),
+      ),
+    ).toBe(true);
+
+    const payloadReferences = files
+      .filter((file) => /\.m?js$/.test(file))
+      .flatMap((file) => {
+        const code = readFileSync(join(consumerDir, file), 'utf8');
+        return [
+          ...code.matchAll(/new URL\((['"])([^'"]+\.(?:wasm|data))\1\s*,\s*import\.meta\.url\)/g),
+        ].map((match) => {
+          const url = match[2] ?? '';
+          return url.startsWith('/') ? url.slice(1) : join(dirname(file), url);
+        });
+      });
+    expect(payloadReferences).toHaveLength(2);
+    for (const reference of payloadReferences) {
+      expect(existsSync(join(consumerDir, reference)), reference).toBe(true);
+    }
+  }, 120_000);
 
   it('shares one loader graph and emits the payloads once', async () => {
     const entry = join(temp, 'main.js');
