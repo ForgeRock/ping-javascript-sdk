@@ -21,8 +21,10 @@ import { setAttributes } from './functions/set-attributes.js';
 import { KeylessRecoverableErrorEvent } from './recognize-sdk/index.js';
 
 import type {
+  RecognizeAsset,
   RecognizeError,
   RecognizeErrorCodeValue,
+  RecognizeWasmURLs,
   RecognizeWebComponent,
   RecognizeWebComponentClient,
   RecognizeWebComponentConfiguration,
@@ -146,34 +148,35 @@ export function recognize(
         });
       }
 
-      const assets = [
-        [
-          'wasmBinaryURL',
-          config.wasmBinaryURL ?? DEFAULT_WASM_BINARY_URL,
-          config.wasmBinaryIntegrity,
-        ],
-        ['wasmDataURL', config.wasmDataURL ?? DEFAULT_WASM_DATA_URL, config.wasmDataIntegrity],
-        [
-          'wasmScriptURL',
-          config.wasmScriptURL ?? DEFAULT_WASM_SCRIPT_URL,
-          config.wasmScriptIntegrity,
-        ],
-      ] as const;
+      let wasmURLs: RecognizeWasmURLs;
 
-      try {
-        for (const [key, url, integrity] of assets) {
-          if (integrity === undefined) continue;
+      if (config.assets === 'bundled') {
+        wasmURLs = {
+          wasmBinaryURL: DEFAULT_WASM_BINARY_URL,
+          wasmDataURL: DEFAULT_WASM_DATA_URL,
+          wasmScriptURL: DEFAULT_WASM_SCRIPT_URL,
+        };
+      } else {
+        try {
+          const { wasmBinary, wasmData, wasmScript } = config.assets;
+          const load = async (asset: RecognizeAsset): Promise<string> => {
+            const blobURL = await loadVerifiedAsset(asset.url, asset.integrity);
+            blobURLs.push(blobURL);
+            return blobURL;
+          };
 
-          const blobURL = await loadVerifiedAsset(url, integrity);
-          blobURLs.push(blobURL);
-          config[key] = blobURL;
+          wasmURLs = {
+            wasmBinaryURL: await load(wasmBinary),
+            wasmDataURL: await load(wasmData),
+            wasmScriptURL: await load(wasmScript),
+          };
+        } catch (error: unknown) {
+          revokeBlobURLs();
+
+          return createRecognizeError(RECOGNIZE_ERROR_CODE.SDK_WEB_ASSEMBLY_IMPORT_FAILED, {
+            cause: error instanceof Error ? error : String(error),
+          });
         }
-      } catch (error: unknown) {
-        revokeBlobURLs();
-
-        return createRecognizeError(RECOGNIZE_ERROR_CODE.SDK_WEB_ASSEMBLY_IMPORT_FAILED, {
-          cause: error instanceof Error ? error : String(error),
-        });
       }
 
       if (options.mode === 'attach') {
@@ -188,7 +191,7 @@ export function recognize(
         element = options.element as RecognizeWebComponent;
         element.username = options.username;
 
-        setAttributes(element, config);
+        setAttributes(element, config, wasmURLs);
         addEventListeners(element);
       } else {
         const tag: 'kl-auth' | 'kl-enroll' = options.type === 'auth' ? 'kl-auth' : 'kl-enroll';
@@ -196,7 +199,7 @@ export function recognize(
         element = document.createElement(tag);
         element.username = options.username;
 
-        setAttributes(element, config);
+        setAttributes(element, config, wasmURLs);
         addEventListeners(element);
 
         options.container.appendChild(element);

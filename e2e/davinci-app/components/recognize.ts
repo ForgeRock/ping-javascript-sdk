@@ -24,6 +24,7 @@ export default function recognizeComponent(
   formEl.appendChild(container);
 
   const client = recognize({
+    assets: 'bundled',
     serviceURL: config.serviceURL,
     customer: config.customer,
     transactionData: config.transactionData,

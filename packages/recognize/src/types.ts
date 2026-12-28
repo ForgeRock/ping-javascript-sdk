@@ -1,5 +1,7 @@
 export type {
   CreateRecognizeErrorOptions,
+  RecognizeAsset,
+  RecognizeAssets,
   RecognizeError,
   RecognizeErrorCodeKey,
   RecognizeErrorCodeValue,

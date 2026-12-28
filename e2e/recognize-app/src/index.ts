@@ -10,6 +10,7 @@ import { recognize } from '@forgerock/recognize';
 import './styles.css';
 
 const client = recognize({
+  assets: 'bundled',
   authorizationToken: 'USER_AUTHORIZATION_FROM_CUSTOMER',
   customer: 'CUSTOMER_NAME',
   serviceURL: 'KEYLESS_SERVICE_URL',

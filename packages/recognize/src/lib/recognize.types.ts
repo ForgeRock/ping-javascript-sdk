@@ -94,6 +94,14 @@ export type RecognizeWebComponentCompleteData = KeylessSuccessEventDetail;
 
 /** @public */
 export interface RecognizeWebComponentConfiguration {
+  /**
+   * Where the SDK files are loaded from.
+   * - `RecognizeAssets`: the files are fetched from the given URLs and verified against their
+   *   integrity hashes before use. This is the primary, recommended mode.
+   * - `'bundled'`: the files shipped inside this package are used, with no integrity check.
+   *   Updating them requires upgrading the package.
+   */
+  assets: RecognizeAssets | 'bundled';
   aspectRatio?: number | string;
   authorizationToken?: string;
   cameraAspectRatio?: number | string;
@@ -121,15 +129,37 @@ export interface RecognizeWebComponentConfiguration {
   theme?: Theme;
   themeOptions?: KeylessThemeOptions;
   transactionData?: string;
-  /** SRI hash (e.g. `sha384-...`) of the file at `wasmBinaryURL`. */
-  wasmBinaryIntegrity?: string;
-  wasmBinaryURL?: string;
-  /** SRI hash (e.g. `sha384-...`) of the file at `wasmDataURL`. */
-  wasmDataIntegrity?: string;
-  wasmDataURL?: string;
-  /** SRI hash (e.g. `sha384-...`) of the file at `wasmScriptURL`. */
-  wasmScriptIntegrity?: string;
-  wasmScriptURL?: string;
+}
+
+/**
+ * A remotely hosted SDK file and its Subresource Integrity hash.
+ * @public
+ */
+export interface RecognizeAsset {
+  /** Absolute URL of the file, typically on a CDN. */
+  url: string;
+  /** SRI hash of the file (e.g. `sha384-...`). The file is rejected if it does not match. */
+  integrity: string;
+}
+
+/**
+ * Map of the WASM files the Recognize SDK needs at runtime.
+ * @public
+ */
+export interface RecognizeAssets {
+  /** `wasm.wasm` */
+  wasmBinary: RecognizeAsset;
+  /** `wasm.data` */
+  wasmData: RecognizeAsset;
+  /** `wasm.js` */
+  wasmScript: RecognizeAsset;
+}
+
+/** @internal Resolved URLs handed to the web component (blob URLs when loaded from a CDN). */
+export interface RecognizeWasmURLs {
+  wasmBinaryURL: string;
+  wasmDataURL: string;
+  wasmScriptURL: string;
 }
 
 /** @public */

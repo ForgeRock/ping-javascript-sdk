@@ -7,13 +7,8 @@
  *
  */
 
-import {
-  DEFAULT_WASM_BINARY_URL,
-  DEFAULT_WASM_DATA_URL,
-  DEFAULT_WASM_SCRIPT_URL,
-} from '../defs/constants.js';
-
 import type {
+  RecognizeWasmURLs,
   RecognizeWebComponent,
   RecognizeWebComponentConfiguration,
 } from '../recognize.types.js';
@@ -21,6 +16,7 @@ import type {
 export function setAttributes(
   element: RecognizeWebComponent,
   config: RecognizeWebComponentConfiguration,
+  wasmURLs: RecognizeWasmURLs,
 ): void {
   if (config.aspectRatio !== undefined) element.aspectRatio = config.aspectRatio;
   if (config.authorizationToken !== undefined)
@@ -56,7 +52,7 @@ export function setAttributes(
   if (config.theme !== undefined) element.theme = config.theme;
   if (config.themeOptions !== undefined) element.themeOptions = config.themeOptions;
   if (config.transactionData !== undefined) element.transactionData = config.transactionData;
-  element.wasmBinaryURL = config.wasmBinaryURL ?? DEFAULT_WASM_BINARY_URL;
-  element.wasmDataURL = config.wasmDataURL ?? DEFAULT_WASM_DATA_URL;
-  element.wasmScriptURL = config.wasmScriptURL ?? DEFAULT_WASM_SCRIPT_URL;
+  element.wasmBinaryURL = wasmURLs.wasmBinaryURL;
+  element.wasmDataURL = wasmURLs.wasmDataURL;
+  element.wasmScriptURL = wasmURLs.wasmScriptURL;
 }

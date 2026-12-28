@@ -116,6 +116,7 @@ function promptCredentials(): Promise<{ username: string; password: string }> {
       log(`[options] webSDKOptions from server: ${JSON.stringify(recognizeCallback.getOptions())}`);
 
       const client = recognize({
+        assets: 'bundled',
         customer: recognizeCallback.getCustomerName(),
         serviceURL,
         ...(recognizeCallback.getTransactionData()
