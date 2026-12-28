@@ -7,10 +7,16 @@
  *
  */
 
-import { CAMERA_ONLY_DISABLE_STEPS } from './defs/constants.js';
+import {
+  CAMERA_ONLY_DISABLE_STEPS,
+  DEFAULT_WASM_BINARY_URL,
+  DEFAULT_WASM_DATA_URL,
+  DEFAULT_WASM_SCRIPT_URL,
+} from './defs/constants.js';
 import { RECOGNIZE_ERROR_CODE } from './defs/recognize-error-code.js';
 import { RECOGNIZE_SDK_TO_RECOGNIZE_PROXY_ERROR_MAP } from './defs/recognize-sdk-to-recognize-proxy-error-map.js';
 import { createRecognizeError } from './functions/create-recognize-error.js';
+import { loadVerifiedAsset } from './functions/load-verified-asset.js';
 import { setAttributes } from './functions/set-attributes.js';
 import { KeylessRecoverableErrorEvent } from './recognize-sdk/index.js';
 
@@ -47,7 +53,12 @@ export function recognize(
   const observers: Set<RecognizeWebComponentObserver> = new Set();
 
   let element: RecognizeWebComponent | null = null;
+  const blobURLs: string[] = [];
   const aborter = new AbortController();
+
+  const revokeBlobURLs = (): void => {
+    for (const blobURL of blobURLs.splice(0)) URL.revokeObjectURL(blobURL);
+  };
 
   const dispatch = (event: RecognizeWebComponentEvent): void => {
     for (const observer of observers) {
@@ -135,6 +146,36 @@ export function recognize(
         });
       }
 
+      const assets = [
+        [
+          'wasmBinaryURL',
+          config.wasmBinaryURL ?? DEFAULT_WASM_BINARY_URL,
+          config.wasmBinaryIntegrity,
+        ],
+        ['wasmDataURL', config.wasmDataURL ?? DEFAULT_WASM_DATA_URL, config.wasmDataIntegrity],
+        [
+          'wasmScriptURL',
+          config.wasmScriptURL ?? DEFAULT_WASM_SCRIPT_URL,
+          config.wasmScriptIntegrity,
+        ],
+      ] as const;
+
+      try {
+        for (const [key, url, integrity] of assets) {
+          if (integrity === undefined) continue;
+
+          const blobURL = await loadVerifiedAsset(url, integrity);
+          blobURLs.push(blobURL);
+          config[key] = blobURL;
+        }
+      } catch (error: unknown) {
+        revokeBlobURLs();
+
+        return createRecognizeError(RECOGNIZE_ERROR_CODE.SDK_WEB_ASSEMBLY_IMPORT_FAILED, {
+          cause: error instanceof Error ? error : String(error),
+        });
+      }
+
       if (options.mode === 'attach') {
         const tag: string = options.element.tagName;
 
@@ -166,6 +207,7 @@ export function recognize(
       if (element === null) return;
 
       aborter.abort();
+      revokeBlobURLs();
 
       element.remove();
       element = null;

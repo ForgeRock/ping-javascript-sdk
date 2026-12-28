@@ -52,5 +52,11 @@ client.dispose();
 | `disableLogger`            | `boolean`  | No       | Disable internal logging       |
 | `disablePoweredBy`         | `boolean`  | No       | Hide the "Powered by" badge    |
 | `enableWasmPthreads`       | `boolean`  | No       | Enable WASM pthreads           |
+| `wasmBinaryURL`            | `string`   | No       | URL of `wasm.wasm`             |
+| `wasmBinaryIntegrity`      | `string`   | No       | SRI hash of `wasm.wasm`        |
+| `wasmDataURL`              | `string`   | No       | URL of `wasm.data`             |
+| `wasmDataIntegrity`        | `string`   | No       | SRI hash of `wasm.data`        |
+| `wasmScriptURL`            | `string`   | No       | URL of `wasm.js`               |
+| `wasmScriptIntegrity`      | `string`   | No       | SRI hash of `wasm.js`          |
 | `operationID`              | `string`   | No       | Custom operation ID            |
 | `transactionData`          | `string`   | No       | Transaction data string        |

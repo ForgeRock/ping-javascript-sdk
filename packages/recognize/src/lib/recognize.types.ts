@@ -121,8 +121,14 @@ export interface RecognizeWebComponentConfiguration {
   theme?: Theme;
   themeOptions?: KeylessThemeOptions;
   transactionData?: string;
+  /** SRI hash (e.g. `sha384-...`) of the file at `wasmBinaryURL`. */
+  wasmBinaryIntegrity?: string;
   wasmBinaryURL?: string;
+  /** SRI hash (e.g. `sha384-...`) of the file at `wasmDataURL`. */
+  wasmDataIntegrity?: string;
   wasmDataURL?: string;
+  /** SRI hash (e.g. `sha384-...`) of the file at `wasmScriptURL`. */
+  wasmScriptIntegrity?: string;
   wasmScriptURL?: string;
 }
 
