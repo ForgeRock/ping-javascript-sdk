@@ -20,9 +20,6 @@
       "path": "./e2e/oidc-suites"
     },
     {
-      "path": "./e2e/mock-api-v2"
-    },
-    {
       "path": "./e2e/device-client-app"
     },
     {

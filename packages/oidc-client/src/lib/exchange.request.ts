@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Ping Identity Corporation. All rights reserved.
+ * Copyright (c) 2025 - 2026 Ping Identity Corporation. All rights reserved.
  *
  * This software may be modified and distributed under the terms
  * of the MIT license. See the LICENSE file for details.
@@ -56,6 +56,7 @@ export function buildTokenExchangeµ({
         ...(data.refresh_token && { refreshToken: data.refresh_token }),
         ...(data.expires_in && { expiresAt: data.expires_in }),
         ...(data.expires_in && { expiryTimestamp: Date.now() + data.expires_in * 1000 }),
+        ...(data.authorization_details && { authorizationDetails: data.authorization_details }),
       };
 
       return tokens;

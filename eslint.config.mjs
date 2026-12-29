@@ -9,7 +9,7 @@ import js from '@eslint/js';
 import nxEslintPlugin from '@nx/eslint-plugin';
 import typescriptEslintEslintPlugin from '@typescript-eslint/eslint-plugin';
 import typescriptEslintParser from '@typescript-eslint/parser';
-import eslintPluginImport from 'eslint-plugin-import';
+import importPlugin from 'eslint-plugin-import-x';
 import packageJson from 'eslint-plugin-package-json';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import { dirname } from 'path';
@@ -27,6 +27,7 @@ export default [
       '**/docs',
       '**/node_modules',
       '**/coverage',
+      '**/.vitest',
       '**/tmp',
       '**/vite.config.*.timestamp*',
       '**/vitest.config.*.timestamp*',
@@ -48,7 +49,7 @@ export default [
             create(context) {
               return {
                 Program(node) {
-                  const src = context.getSourceCode();
+                  const src = context.sourceCode;
                   const comments = src.getAllComments();
                   const first = comments[0];
                   if (
@@ -74,7 +75,7 @@ export default [
     plugins: {
       '@typescript-eslint': typescriptEslintEslintPlugin,
       '@nx': nxEslintPlugin,
-      import: eslintPluginImport,
+      'import-x': importPlugin,
       'simple-import-sort': simpleImportSort,
     },
   },
@@ -107,7 +108,7 @@ export default [
           fixStyle: 'separate-type-imports',
         },
       ],
-      'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
+      'import-x/consistent-type-specifier-style': ['error', 'prefer-top-level'],
     },
   },
   {
@@ -121,7 +122,7 @@ export default [
   },
   {
     rules: {
-      'import/extensions': [2, 'ignorePackages'],
+      'import-x/extensions': [2, 'ignorePackages'],
       'require-yield': 'off',
       '@typescript-eslint/no-use-before-define': 'warn',
       'max-len': [
@@ -142,7 +143,7 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
-      'import/extensions': [2, 'ignorePackages'],
+      'import-x/extensions': [2, 'ignorePackages'],
       '@nx/enforce-module-boundaries': [
         'warn',
         {
@@ -241,6 +242,7 @@ export default [
   {
     rules: {
       'package-json/no-empty-fields': 'off',
+      'no-useless-assignment': 'warn',
     },
   },
 ];

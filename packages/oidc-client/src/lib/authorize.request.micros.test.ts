@@ -23,6 +23,7 @@ import {
   validateParResponseµ,
 } from './authorize.request.micros.js';
 
+import type { CustomLogger } from '@forgerock/sdk-logger';
 import type { GetAuthorizationUrlOptions, WellknownResponse } from '@forgerock/sdk-types';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 
@@ -52,6 +53,12 @@ const wellknown: WellknownResponse = {
   revocation_endpoint: 'https://example.com/revoke',
 };
 const mockStore = { dispatch: vi.fn() } as unknown as ClientStore;
+const mockLog = {
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+} as unknown as CustomLogger;
 const sessionStorageStub = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() };
 
 afterEach(() => {
@@ -134,6 +141,45 @@ it.effect('buildParBodyµ includes prompt when provided', () =>
   Effect.gen(function* () {
     const params = yield* buildParBodyµ(config, {}, 'challenge-abc', 'state-xyz', 'login');
     expect(params.get('prompt')).toBe('login');
+  }),
+);
+
+it.effect('buildParBodyµ includes authorization_details from config', () =>
+  Effect.gen(function* () {
+    const authorizationDetails = [
+      {
+        type: 'payment_initiation',
+        additionalFields: { instructedAmount: { currency: 'EUR', amount: '100.00' } },
+      },
+    ];
+    const params = yield* buildParBodyµ({ ...config, authorizationDetails }, {}, 'ch', 'st');
+    expect(JSON.parse(params.get('authorization_details') as string)).toStrictEqual([
+      {
+        type: 'payment_initiation',
+        instructedAmount: { currency: 'EUR', amount: '100.00' },
+      },
+    ]);
+  }),
+);
+
+it.effect('buildParBodyµ omits authorization_details when config has none', () =>
+  Effect.gen(function* () {
+    const params = yield* buildParBodyµ(config, {}, 'ch', 'st');
+    expect(params.has('authorization_details')).toBe(false);
+  }),
+);
+
+it.effect('buildParBodyµ options override config authorizationDetails', () =>
+  Effect.gen(function* () {
+    const params = yield* buildParBodyµ(
+      { ...config, authorizationDetails: [{ type: 'from_config' }] },
+      { authorizationDetails: [{ type: 'from_options' }] },
+      'ch',
+      'st',
+    );
+    expect(JSON.parse(params.get('authorization_details') as string)).toStrictEqual([
+      { type: 'from_options' },
+    ]);
   }),
 );
 
@@ -294,16 +340,20 @@ it.effect('createAuthorizeUrlµ fails with auth_error when createAuthorizeUrl re
 it.effect('handleDispatchErrorµ fails immediately for CONFIGURATION_ERROR', () =>
   Effect.gen(function* () {
     const exit = yield* Effect.exit(
-      handleDispatchErrorµ(
-        {
+      handleDispatchErrorµ({
+        error: {
           status: 'CUSTOM_ERROR',
           statusText: 'CONFIGURATION_ERROR',
           error: 'config error',
           data: undefined,
         } as FetchBaseQueryError,
         wellknown,
-        { clientId, redirectUri, scope, responseType },
-      ),
+        options: { clientId, redirectUri, scope, responseType },
+        config,
+        store: mockStore,
+        log: mockLog,
+        useParFlow: false,
+      }),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (!Exit.isFailure(exit)) return;
@@ -319,8 +369,8 @@ it.effect('handleDispatchErrorµ builds redirect URL for non-config errors', () 
       'https://example.com/authorize?error=login_required',
     );
     const exit = yield* Effect.exit(
-      handleDispatchErrorµ(
-        {
+      handleDispatchErrorµ({
+        error: {
           status: 400,
           data: {
             error: 'login_required',
@@ -329,8 +379,12 @@ it.effect('handleDispatchErrorµ builds redirect URL for non-config errors', () 
           },
         },
         wellknown,
-        { clientId, redirectUri, scope, responseType },
-      ),
+        options: { clientId, redirectUri, scope, responseType },
+        config,
+        store: mockStore,
+        log: mockLog,
+        useParFlow: false,
+      }),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (!Exit.isFailure(exit)) return;
@@ -350,12 +404,15 @@ it.effect('dispatchAuthorizeFetchµ succeeds with authorizeResponse', () =>
       data: { authorizeResponse },
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-    const result = yield* dispatchAuthorizeFetchµ(
-      mockStore,
-      'https://example.com/authorize?request_uri=...',
+    const result = yield* dispatchAuthorizeFetchµ({
+      store: mockStore,
+      url: 'https://example.com/authorize?request_uri=...',
       wellknown,
-      { clientId, redirectUri, scope, responseType },
-    );
+      options: { clientId, redirectUri, scope, responseType },
+      config,
+      log: mockLog,
+      useParFlow: false,
+    });
     expect(result).toStrictEqual(authorizeResponse);
   }),
 );
@@ -369,11 +426,19 @@ it.effect(
       } as unknown as ReturnType<typeof mockStore.dispatch>);
 
       const exit = yield* Effect.exit(
-        dispatchAuthorizeFetchµ(mockStore, 'https://example.com/authorize', wellknown, {
-          clientId,
-          redirectUri,
-          scope,
-          responseType,
+        dispatchAuthorizeFetchµ({
+          store: mockStore,
+          url: 'https://example.com/authorize',
+          wellknown,
+          options: {
+            clientId,
+            redirectUri,
+            scope,
+            responseType,
+          },
+          config,
+          log: mockLog,
+          useParFlow: false,
         }),
       );
       expect(Exit.isFailure(exit)).toBe(true);
@@ -393,12 +458,15 @@ it.effect('dispatchAuthorizeIframeµ succeeds with iframe data', () =>
       data: iframeData,
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
-    const result = yield* dispatchAuthorizeIframeµ(
-      mockStore,
-      'https://example.com/authorize',
+    const result = yield* dispatchAuthorizeIframeµ({
+      store: mockStore,
+      url: 'https://example.com/authorize',
       wellknown,
-      { clientId, redirectUri, scope, responseType },
-    );
+      options: { clientId, redirectUri, scope, responseType },
+      config,
+      log: mockLog,
+      useParFlow: false,
+    });
     expect(result).toStrictEqual(iframeData);
   }),
 );
@@ -410,11 +478,19 @@ it.effect('dispatchAuthorizeIframeµ fails with unknown_error when data is undef
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
     const exit = yield* Effect.exit(
-      dispatchAuthorizeIframeµ(mockStore, 'https://example.com/authorize', wellknown, {
-        clientId,
-        redirectUri,
-        scope,
-        responseType,
+      dispatchAuthorizeIframeµ({
+        store: mockStore,
+        url: 'https://example.com/authorize',
+        wellknown,
+        options: {
+          clientId,
+          redirectUri,
+          scope,
+          responseType,
+        },
+        config,
+        log: mockLog,
+        useParFlow: false,
       }),
     );
     expect(Exit.isFailure(exit)).toBe(true);
@@ -432,12 +508,15 @@ it.effect('dispatchAuthorizeIframeµ fails with unknown_error when data has no c
     } as unknown as ReturnType<typeof mockStore.dispatch>);
 
     const exit = yield* Effect.exit(
-      dispatchAuthorizeIframeµ(
-        mockStore,
-        'https://example.com/authorize?foo=bar',
+      dispatchAuthorizeIframeµ({
+        store: mockStore,
+        url: 'https://example.com/authorize?foo=bar',
         wellknown,
-        {} as GetAuthorizationUrlOptions,
-      ),
+        options: {} as GetAuthorizationUrlOptions,
+        config,
+        log: mockLog,
+        useParFlow: false,
+      }),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (!Exit.isFailure(exit)) return;

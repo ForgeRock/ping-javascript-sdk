@@ -1,5 +1,49 @@
 # @forgerock/oidc-client
 
+## 2.5.0
+
+### Patch Changes
+
+- [#882](https://github.com/ForgeRock/ping-javascript-sdk/pull/882) [`95fa079`](https://github.com/ForgeRock/ping-javascript-sdk/commit/95fa0794ebb3b8b88c5d867994583f02de9085be) Thanks [@ancheetah](https://github.com/ancheetah)! - Hides request params in a `request_uri` when initial PAR authorization fails and a fallback redirect URL is generated in the `AuthorizationError` object.
+- Updated dependencies []:
+  - @forgerock/iframe-manager@2.5.0
+  - @forgerock/sdk-logger@2.5.0
+  - @forgerock/sdk-oidc@2.5.0
+  - @forgerock/sdk-request-middleware@2.5.0
+  - @forgerock/storage@2.5.0
+  - @forgerock/sdk-types@2.5.0
+  - @forgerock/sdk-utilities@2.5.0
+
+## 2.4.0
+
+### Minor Changes
+
+- [#871](https://github.com/ForgeRock/ping-javascript-sdk/pull/871) [`1e808ba`](https://github.com/ForgeRock/ping-javascript-sdk/commit/1e808ba6bb02a3b3cc2397ca7446183fa6ae5d1b) Thanks [@ancheetah](https://github.com/ancheetah)! - Added RAR support through `authorizationDetails` parameter in OIDC config. Works with or without PAR.
+
+### Patch Changes
+
+- Updated dependencies [[`1e808ba`](https://github.com/ForgeRock/ping-javascript-sdk/commit/1e808ba6bb02a3b3cc2397ca7446183fa6ae5d1b)]:
+  - @forgerock/sdk-oidc@2.4.0
+  - @forgerock/sdk-types@2.4.0
+  - @forgerock/sdk-logger@2.4.0
+  - @forgerock/storage@2.4.0
+  - @forgerock/sdk-utilities@2.4.0
+  - @forgerock/iframe-manager@2.4.0
+  - @forgerock/sdk-request-middleware@2.4.0
+
+## 2.3.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @forgerock/iframe-manager@2.3.1
+  - @forgerock/sdk-logger@2.3.1
+  - @forgerock/sdk-oidc@2.3.1
+  - @forgerock/sdk-request-middleware@2.3.1
+  - @forgerock/storage@2.3.1
+  - @forgerock/sdk-types@2.3.1
+  - @forgerock/sdk-utilities@2.3.1
+
 ## 2.3.0
 
 ### Minor Changes

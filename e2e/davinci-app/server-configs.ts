@@ -72,12 +72,24 @@ export const serverConfigs: Record<string, DaVinciConfig> = {
     },
   },
   /**
-   * AutoCollectors: Polling, Metadata, Protect
+   * AutoCollectors: Polling, Metadata
    */
   '31a587ce-9aa4-4f36-a09f-78cd8a0a74a0': {
     clientId: '31a587ce-9aa4-4f36-a09f-78cd8a0a74a0',
     redirectUri: window.location.origin + '/',
     scope: 'openid profile email revoke',
+    serverConfig: {
+      wellknown:
+        'https://auth.pingone.ca/356a254c-cba3-4ade-be1a-860136e8df01/as/.well-known/openid-configuration',
+    },
+  },
+  /**
+   * Proxy Modules: Recognize, Protect
+   */
+  'f06d5dc8-82d1-4ae6-b6ff-e90325241a1a': {
+    clientId: 'f06d5dc8-82d1-4ae6-b6ff-e90325241a1a',
+    redirectUri: window.location.origin + '/',
+    scope: 'openid profile email',
     serverConfig: {
       wellknown:
         'https://auth.pingone.ca/356a254c-cba3-4ade-be1a-860136e8df01/as/.well-known/openid-configuration',

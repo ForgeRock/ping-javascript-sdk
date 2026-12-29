@@ -11,7 +11,8 @@ import { wellknownApi, wellknownSelector } from '@forgerock/sdk-wellknown';
 import { createStorage } from '@forgerock/storage';
 import { Cause, Effect, Exit, Option } from 'effect';
 
-import { authorizeµ, createParAuthorizeUrlµ } from './authorize.request.js';
+import { authorizeµ } from './authorize.request.js';
+import { createParAuthorizeUrlµ } from './authorize.request.micros.js';
 import { createClientStore, createTokenError, injectIntoStore } from './client.store.utils.js';
 import { buildTokenExchangeµ } from './exchange.request.js';
 import { logoutµ } from './logout.request.js';
@@ -188,6 +189,9 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>(
           redirectUri: config.redirectUri,
           scope: config.scope || 'openid',
           responseType: config.responseType || 'code',
+          ...(config.authorizationDetails !== undefined && {
+            authorizationDetails: config.authorizationDetails,
+          }),
           ...(config.loginHint !== undefined && { loginHint: config.loginHint }),
           ...(config.nonce !== undefined && { nonce: config.nonce }),
           ...(config.display !== undefined && { display: config.display }),
@@ -221,14 +225,20 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>(
         }
 
         const result = await Effect.runPromiseExit(
-          authorizeµ(
+          authorizeµ({
             wellknown,
             config,
             log,
             store,
-            { ...(options ?? ({} as GetAuthorizationUrlOptions)), prompt: 'none' as const },
+            options: {
+              ...(config.authorizationDetails !== undefined && {
+                authorizationDetails: config.authorizationDetails,
+              }),
+              ...(options ?? ({} as GetAuthorizationUrlOptions)),
+              prompt: 'none' as const,
+            },
             useParFlow,
-          ),
+          }),
         );
 
         if (Exit.isSuccess(result)) {
@@ -342,14 +352,20 @@ export async function oidc<ActionType extends ActionTypes = ActionTypes>(
         }
 
         // If we're here, backgroundRenew is true and we have no tokens, expired tokens or forceRenew is true
-        const attemptAuthorizeGetTokensµ = authorizeµ(
+        const attemptAuthorizeGetTokensµ = authorizeµ({
           wellknown,
           config,
           log,
           store,
-          { ...(authorizeOptions ?? ({} as GetAuthorizationUrlOptions)), prompt: 'none' as const },
+          options: {
+            ...(config.authorizationDetails !== undefined && {
+              authorizationDetails: config.authorizationDetails,
+            }),
+            ...(authorizeOptions ?? ({} as GetAuthorizationUrlOptions)),
+            prompt: 'none' as const,
+          },
           useParFlow,
-        ).pipe(
+        }).pipe(
           Effect.flatMap(
             (response): Effect.Effect<OauthTokens, TokenExchangeErrorResponse, never> => {
               return buildTokenExchangeµ({

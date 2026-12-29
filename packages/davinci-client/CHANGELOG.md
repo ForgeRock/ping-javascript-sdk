@@ -1,5 +1,49 @@
 # @forgerock/davinci-client
 
+## 2.5.0
+
+### Minor Changes
+
+- [#869](https://github.com/ForgeRock/ping-javascript-sdk/pull/869) [`170041d`](https://github.com/ForgeRock/ping-javascript-sdk/commit/170041d3d4f37a151cff171621f644cd491df6b5) Thanks [@eugeniobet-ping](https://github.com/eugeniobet-ping)! - Add `RecognizeCollector` to davinci-client for `RECOGNIZE` fields, and add a wire-safe `raw` snapshot to `RecognizeError` in the recognize package.
+
+  The collector's `output.config` is normalized to recognize-client field names (`customer`, `operationID`, flattened `authorizationToken`) instead of the DaVinci wire names (`customerName`, `webSDKOptions.operationId`), so applications can pass the config to `recognize()` directly without remapping.
+
+### Patch Changes
+
+- [#879](https://github.com/ForgeRock/ping-javascript-sdk/pull/879) [`5ff7234`](https://github.com/ForgeRock/ping-javascript-sdk/commit/5ff7234e56a1fdfe0b0c12a94d0e085071de6001) Thanks [@ancheetah](https://github.com/ancheetah)! - Add interaction headers to DaVinci Client `resume` request to fix social login with third party cookies blocked
+- Updated dependencies []:
+  - @forgerock/sdk-logger@2.5.0
+  - @forgerock/sdk-oidc@2.5.0
+  - @forgerock/sdk-request-middleware@2.5.0
+  - @forgerock/storage@2.5.0
+  - @forgerock/sdk-types@2.5.0
+  - @forgerock/sdk-utilities@2.5.0
+
+## 2.4.0
+
+### Patch Changes
+
+- [#872](https://github.com/ForgeRock/ping-javascript-sdk/pull/872) [`29e6b3e`](https://github.com/ForgeRock/ping-javascript-sdk/commit/29e6b3e24910b555a7a44a0646a37d1b33895a29) Thanks [@ancheetah](https://github.com/ancheetah)! - Fixed challenge endpoint url builder by adding support for custom domains
+- Updated dependencies [[`1e808ba`](https://github.com/ForgeRock/ping-javascript-sdk/commit/1e808ba6bb02a3b3cc2397ca7446183fa6ae5d1b)]:
+  - @forgerock/sdk-oidc@2.4.0
+  - @forgerock/sdk-types@2.4.0
+  - @forgerock/sdk-logger@2.4.0
+  - @forgerock/storage@2.4.0
+  - @forgerock/sdk-utilities@2.4.0
+  - @forgerock/sdk-request-middleware@2.4.0
+
+## 2.3.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @forgerock/sdk-logger@2.3.1
+  - @forgerock/sdk-oidc@2.3.1
+  - @forgerock/sdk-request-middleware@2.3.1
+  - @forgerock/storage@2.3.1
+  - @forgerock/sdk-types@2.3.1
+  - @forgerock/sdk-utilities@2.3.1
+
 ## 2.3.0
 
 ### Patch Changes

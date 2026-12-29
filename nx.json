@@ -165,5 +165,8 @@
   "defaultBase": "main",
   "nxCloudId": "6762f3018aed9c5fad7009bb",
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
-  "analytics": false
+  "analytics": false,
+  "affected": {
+    "legacy": true
+  }
 }

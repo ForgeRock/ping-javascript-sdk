@@ -1,4 +1,4 @@
-/* eslint-disable import/extensions */
+/* eslint-disable import-x/extensions */
 import { Duration, Effect, Schedule } from 'effect';
 import { NodeContext, NodeRuntime } from '@effect/platform-node';
 import {

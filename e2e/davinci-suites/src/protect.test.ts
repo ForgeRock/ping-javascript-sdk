@@ -9,10 +9,10 @@ import { expect, test } from '@playwright/test';
 import { asyncEvents } from './utils/async-events.js';
 import { password, username } from './utils/demo-user.js';
 
-const clientId = '31a587ce-9aa4-4f36-a09f-78cd8a0a74a0';
+const clientId = 'f06d5dc8-82d1-4ae6-b6ff-e90325241a1a';
 
 test('Test Protect collector with Custom HTML component', async ({ page }) => {
-  const davinciFlow = '244e9bbec113931ae61fd962f0a1fe6c';
+  const davinciFlow = '72b1d5383bb6d39aa7f9c9d03b29d530';
   const { navigate } = asyncEvents(page);
   await navigate(`/?clientId=${clientId}&acr_values=${davinciFlow}`);
 
@@ -57,7 +57,7 @@ test('Test Protect collector with Custom HTML component', async ({ page }) => {
 });
 
 test('Test Protect collector with P1 Forms component', async ({ page }) => {
-  const davinciFlow = '99ccced66a6ad160b48d339c3d219d9c';
+  const davinciFlow = 'bcc1da6a51bb11ce6ca0269d76f7a814';
   const { navigate } = asyncEvents(page);
   await navigate(`/?clientId=${clientId}&acr_values=${davinciFlow}`);
 

@@ -20,6 +20,7 @@ packages/**/coverage/
 node_modules/
 tests/**/app/index.js*
 tests/**/ie11/ie-bundle.js*
+.vitest
 
 # Out-TSC directories (TypeScript output)
 **/out-tsc/*
@@ -80,8 +81,11 @@ vitest.config.*.timestamp*
 # temporary
 packages/davinci-client/src/lib/mock-data/*.d.ts
 packages/davinci-client/src/lib/mock-data/*.d.ts.map
+tools/**/*.d.ts
+tools/**/*.d.ts.map
 **/**/tsconfig.tsbuildinfo
 **/**/tsconfig.spec.vitest-temp.json
+
 # api-extractor temp directories
 packages/*/temp/
 
@@ -102,3 +106,6 @@ tasks/
 .polaris-setup-progress.json
 .playwright-mcp
 .polaris/
+
+# Mend
+mend-scan-dir/
