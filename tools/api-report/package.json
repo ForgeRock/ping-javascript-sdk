@@ -10,7 +10,7 @@
     "test:watch": "pnpm nx nxTest --watch"
   },
   "dependencies": {
-    "@microsoft/api-extractor": "^7.52.8",
+    "@microsoft/api-extractor": "^7.61.0",
     "tsx": "catalog:"
   },
   "nx": {
