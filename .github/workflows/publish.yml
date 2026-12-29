@@ -34,6 +34,9 @@ env:
   CI: true
 
 jobs:
+  # Keep the manual entrypoint while the snapshot workflow stays readable.
+
+  # Choose release-PR, publish, or beta behavior from committed changesets.
   select-mode:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -47,11 +50,12 @@ jobs:
       contents: read
     steps:
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Select Changesets mode
         id: select-mode
         uses: changesets/action/select-mode@v2
 
+  # Push a trusted release PR that versions all affected packages.
   version:
     needs: select-mode
     if: needs.select-mode.outputs.mode == 'version'
@@ -61,8 +65,13 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Create or update release pull request
         id: version
         uses: changesets/action/version@v2
@@ -72,9 +81,12 @@ jobs:
           pr-title: Release PR
           pr-base-branch: main
           commit-message: 'chore: version-packages'
+  # Build and pack before handing artifacts to the publish job.
   pack:
     needs: select-mode
-    if: needs.select-mode.outputs.mode == 'publish'
+    if: >-
+      github.event_name == 'push' &&
+      needs.select-mode.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -83,8 +95,13 @@ jobs:
       actions: read
       contents: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Build packages
         run: pnpm nx run-many -t build --no-agents --skip-nx-cache
         env:
@@ -97,6 +114,7 @@ jobs:
           publish-plan-artifact-id: >-
             ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
 
+  # Stable publish; never runs when selecting snapshot publishing.
   publish:
     needs:
       - select-mode
@@ -109,8 +127,13 @@ jobs:
       contents: write
       id-token: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Publish packages to npm
         id: publish
         uses: changesets/action/publish@v2
@@ -138,6 +161,7 @@ jobs:
           path: previous_sizes.json
           retention-days: 30
 
+  # Keep automatic beta previews when there is no stable publication.
   beta:
     needs: select-mode
     if: needs.select-mode.outputs.mode != 'publish'
@@ -147,12 +171,13 @@ jobs:
       contents: write
     steps:
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Publish beta package previews
         uses: ./.github/actions/publish-beta
         env:
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
           NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+
 
   snapshot:
     if: >-
@@ -177,11 +202,12 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
       - name: Setup Project
-        uses: ./.github/actions/setup
-        env:
-          SLACK_WEBHOOK_URL_BETA: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
+        uses: ./.github/actions/setup-project
         with:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        env:
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
       - name: Build all packages
         run: pnpm nx run-many -t build --no-agents --skip-nx-cache
       - name: Version packages for snapshot
