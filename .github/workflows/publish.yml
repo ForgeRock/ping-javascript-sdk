@@ -55,10 +55,49 @@ jobs:
         id: select-mode
         uses: changesets/action/select-mode@v2
 
+  # Refresh main's bundle baseline on every push, after a real package build.
+  # Keep this independent of the selected release mode so PR size comparisons
+  # remain fresh even when neither a stable nor beta preview is published.
+  baseline:
+    needs: select-mode
+    if: >-
+      needs.select-mode.result == 'success' &&
+      github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Project
+        uses: ./.github/actions/setup-project
+      - name: Build packages
+        run: pnpm nx run-many -t build --no-agents --skip-nx-cache
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+      - name: Calculate baseline bundle sizes
+        run: |
+          chmod +x ./scripts/bundle-sizes.sh
+          rm -f previous_sizes.json
+          ./scripts/bundle-sizes.sh
+      - name: Upload baseline bundle sizes
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-size-baseline
+          path: previous_sizes.json
+          retention-days: 30
+
   # Push a trusted release PR that versions all affected packages.
   version:
     needs: select-mode
-    if: needs.select-mode.outputs.mode == 'version'
+    if: >-
+      needs.select-mode.result == 'success' &&
+      needs.select-mode.outputs.mode == 'version'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -85,6 +124,7 @@ jobs:
   pack:
     needs: select-mode
     if: >-
+      needs.select-mode.result == 'success' &&
       github.event_name == 'push' &&
       needs.select-mode.outputs.mode == 'publish'
     runs-on: ubuntu-latest
@@ -119,7 +159,9 @@ jobs:
     needs:
       - select-mode
       - pack
-    if: needs.select-mode.outputs.mode == 'publish'
+    if: >-
+      needs.pack.result == 'success' &&
+      needs.select-mode.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -149,22 +191,14 @@ jobs:
         env:
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
           NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
-      - name: Calculate baseline bundle sizes
-        run: |
-          chmod +x ./scripts/bundle-sizes.sh
-          rm -f previous_sizes.json
-          ./scripts/bundle-sizes.sh
-      - name: Upload baseline bundle sizes
-        uses: actions/upload-artifact@v4
-        with:
-          name: bundle-size-baseline
-          path: previous_sizes.json
-          retention-days: 30
 
   # Keep automatic beta previews when there is no stable publication.
   beta:
     needs: select-mode
-    if: needs.select-mode.outputs.mode != 'publish'
+    if: >-
+      needs.select-mode.result == 'success' &&
+      github.event_name == 'push' &&
+      needs.select-mode.outputs.mode != 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
