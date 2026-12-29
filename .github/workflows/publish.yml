@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - name: Setup Project
@@ -72,10 +72,6 @@ jobs:
           pr-title: Release PR
           pr-base-branch: main
           commit-message: 'chore: version-packages'
-      - name: Publish beta package previews
-        if: always()
-        uses: ./.github/actions/publish-beta
-
   pack:
     needs: select-mode
     if: needs.select-mode.outputs.mode == 'publish'
@@ -141,6 +137,22 @@ jobs:
           name: bundle-size-baseline
           path: previous_sizes.json
           retention-days: 30
+
+  beta:
+    needs: select-mode
+    if: needs.select-mode.outputs.mode != 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Setup Project
+        uses: ./.github/actions/setup-release
+      - name: Publish beta package previews
+        uses: ./.github/actions/publish-beta
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
 
   snapshot:
     if: >-
