@@ -34,6 +34,9 @@ env:
   CI: true
 
 jobs:
+  # Keep the manual entrypoint while the snapshot workflow stays readable.
+
+  # Choose release-PR, publish, or beta behavior from committed changesets.
   select-mode:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -47,82 +50,33 @@ jobs:
       contents: read
     steps:
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Select Changesets mode
         id: select-mode
         uses: changesets/action/select-mode@v2
 
-  version:
+  # Refresh main's bundle baseline on every push, after a real package build.
+  # Keep this independent of the selected release mode so PR size comparisons
+  # remain fresh even when neither a stable nor beta preview is published.
+  baseline:
     needs: select-mode
-    if: needs.select-mode.outputs.mode == 'version'
+    if: >-
+      needs.select-mode.result == 'success' &&
+      github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - name: Setup Project
-        uses: ./.github/actions/setup-release
-      - name: Create or update release pull request
-        id: version
-        uses: changesets/action/version@v2
-        with:
-          github-token: ${{ secrets.GH_TOKEN }}
-          script: pnpm ci:version
-          pr-title: Release PR
-          pr-base-branch: main
-          commit-message: 'chore: version-packages'
-  pack:
-    needs: select-mode
-    if: needs.select-mode.outputs.mode == 'publish'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
     permissions:
       actions: read
       contents: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Build packages
         run: pnpm nx run-many -t build --no-agents --skip-nx-cache
-        env:
-          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
-      - name: Pack packages
-        id: pack
-        uses: changesets/action/pack@v2
-        with:
-          publish-plan-artifact-id: >-
-            ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
-
-  publish:
-    needs:
-      - select-mode
-      - pack
-    if: needs.select-mode.outputs.mode == 'publish'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      actions: read
-      contents: write
-      id-token: write
-    steps:
-      - name: Setup Project
-        uses: ./.github/actions/setup-release
-      - name: Publish packages to npm
-        id: publish
-        uses: changesets/action/publish@v2
-        with:
-          github-token: ${{ secrets.GH_TOKEN }}
-          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
-      - name: Publish release documentation and notify Slack
-        if: steps.publish.outputs.published == 'true'
-        uses: ./.github/actions/publish-release
-        with:
-          publishedPackages: ${{ steps.publish.outputs.published-packages }}
-          slackWebhook: ${{ secrets.SLACK_WEBHOOK_URL }}
         env:
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
           NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
@@ -138,21 +92,126 @@ jobs:
           path: previous_sizes.json
           retention-days: 30
 
+  # Push a trusted release PR that versions all affected packages.
+  version:
+    needs: select-mode
+    if: >-
+      needs.select-mode.result == 'success' &&
+      needs.select-mode.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Project
+        uses: ./.github/actions/setup-project
+      - name: Create or update release pull request
+        id: version
+        uses: changesets/action/version@v2
+        with:
+          github-token: ${{ secrets.GH_TOKEN }}
+          script: pnpm ci:version
+          pr-title: Release PR
+          pr-base-branch: main
+          commit-message: 'chore: version-packages'
+  # Build and pack before handing artifacts to the publish job.
+  pack:
+    needs: select-mode
+    if: >-
+      needs.select-mode.result == 'success' &&
+      github.event_name == 'push' &&
+      needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Project
+        uses: ./.github/actions/setup-project
+      - name: Build packages
+        run: pnpm nx run-many -t build --no-agents --skip-nx-cache
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+      - name: Pack packages
+        id: pack
+        uses: changesets/action/pack@v2
+        with:
+          publish-plan-artifact-id: >-
+            ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
+
+  # Stable publish; never runs when selecting snapshot publishing.
+  publish:
+    needs:
+      - select-mode
+      - pack
+    if: >-
+      needs.pack.result == 'success' &&
+      needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Project
+        uses: ./.github/actions/setup-project
+      - name: Publish packages to npm
+        id: publish
+        uses: changesets/action/publish@v2
+        with:
+          github-token: ${{ secrets.GH_TOKEN }}
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+      - name: Publish release documentation and notify Slack
+        if: steps.publish.outputs.published == 'true'
+        uses: ./.github/actions/publish-release
+        with:
+          publishedPackages: ${{ steps.publish.outputs.published-packages }}
+          slackWebhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+
+  # Keep automatic beta previews when there is no stable publication.
   beta:
     needs: select-mode
-    if: needs.select-mode.outputs.mode != 'publish'
+    if: >-
+      needs.select-mode.result == 'success' &&
+      github.event_name == 'push' &&
+      needs.select-mode.outputs.mode != 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: write
     steps:
       - name: Setup Project
-        uses: ./.github/actions/setup-release
+        uses: ./.github/actions/setup-project
       - name: Publish beta package previews
         uses: ./.github/actions/publish-beta
         env:
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
           NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+
 
   snapshot:
     if: >-
@@ -177,11 +236,12 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
       - name: Setup Project
-        uses: ./.github/actions/setup
-        env:
-          SLACK_WEBHOOK_URL_BETA: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
+        uses: ./.github/actions/setup-project
         with:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        env:
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
       - name: Build all packages
         run: pnpm nx run-many -t build --no-agents --skip-nx-cache
       - name: Version packages for snapshot
