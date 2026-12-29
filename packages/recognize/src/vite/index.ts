@@ -82,6 +82,25 @@ export function recognizeVite(): Plugin {
       return isBuild ? undefined : { optimizeDeps: { exclude: [PACKAGE_NAME] } };
     },
 
+    configResolved(config) {
+      // Some SSR bundlers flatten dynamic imports into their server output. Keep the
+      // wrapper external outside the browser so its lazy, browser-only SDK stays off SSR.
+      for (const environment of Object.values(config.environments)) {
+        if (environment.consumer === 'client') continue;
+
+        const external = environment.build.rollupOptions.external;
+        if (typeof external === 'function') {
+          environment.build.rollupOptions.external = (source, importer, isResolved) =>
+            source === PACKAGE_NAME || external(source, importer, isResolved);
+          continue;
+        }
+
+        const dependencies = Array.isArray(external) ? external : external ? [external] : [];
+        if (!dependencies.includes(PACKAGE_NAME)) dependencies.push(PACKAGE_NAME);
+        environment.build.rollupOptions.external = dependencies;
+      }
+    },
+
     transform(code, id) {
       // Native package modules carry a cache-busting query in Vite development.
       const normalizedId = id.replace(/[?#].*$/, '').replace(/\\/g, '/');
