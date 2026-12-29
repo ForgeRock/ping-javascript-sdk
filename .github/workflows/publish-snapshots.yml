@@ -1,0 +1,106 @@
+name: Publish Snapshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_tag:
+        description: Changesets snapshot tag (beta/canary)
+        required: true
+        default: beta
+        type: string
+      npm_tag:
+        description: npm dist-tag for publishing snapshot
+        required: true
+        default: beta
+        type: string
+      npm_access:
+        description: Access level for publishing snapshot to npm
+        required: true
+        default: public
+        type: choice
+        options:
+          - public
+          - restricted
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: true
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: write
+    env:
+      NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+      SLACK_WEBHOOK_URL_BETA: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
+      PNPM_CACHE_FOLDER: .pnpm-store
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_TOKEN }}
+
+      - name: Verify before publishing
+        uses: ./.github/actions/verify-ci
+        with:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Lint dependency versions
+        run: pnpm syncpack:lint
+
+      - run: pnpm pkg-pr-new publish './packages/*' './packages/sdk-effects/*' --pnpm --packageManager=pnpm
+
+      - name: Ensure builds run
+        run: pnpm nx run-many -t build --no-agents
+
+      - name: Version snapshot packages
+        id: version-packages
+        env:
+          INPUT_SNAPSHOT_TAG: ${{ inputs.snapshot_tag }}
+        run: pnpm changeset version --snapshot "$INPUT_SNAPSHOT_TAG"
+
+      - name: Publish snapshot packages
+        id: publish
+        env:
+          INPUT_NPM_TAG: ${{ inputs.npm_tag }}
+          INPUT_NPM_ACCESS: ${{ inputs.npm_access }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: >-
+          pnpm publish -r --tag "$INPUT_NPM_TAG" --no-git-checks
+          --access "$INPUT_NPM_ACCESS"
+
+      - name: Retrieve published packages
+        id: retrieve
+        run: |
+          PACKAGE_NAMES=$(pnpm nx show projects --json | jq -r '.[] | select(.tags | index("scope:package")) | "\(.name)"')
+          PUBLISHED_PACKAGES="[]"
+          for PACKAGE_NAME in $PACKAGE_NAMES; do
+            PACKAGE_VERSION=$(pnpm list $PACKAGE_NAME --json --recursive --depth 0 | jq -r '.[0].dependencies["'$PACKAGE_NAME'"].version')
+            if [ -n "$PACKAGE_VERSION" ]; then
+              PUBLISHED_PACKAGES=$(echo "$PUBLISHED_PACKAGES" | jq --arg name "$PACKAGE_NAME" --arg version "$PACKAGE_VERSION" '. += [{ "name": $name, "version": $version }]')
+            fi
+          done
+          echo "publishedPackages=$PUBLISHED_PACKAGES" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Slack
+        env:
+          NPM_TAG: ${{ inputs.npm_tag }}
+          PUBLISHED_PACKAGES: ${{ steps.retrieve.outputs.publishedPackages }}
+        run: |
+          PAYLOAD=$(jq -n --argjson packages "$PUBLISHED_PACKAGES" \
+            '{ npmTag: $ENV.NPM_TAG, publishedPackages: $packages }')
+          curl --fail-with-body --show-error -X POST \
+            -H 'Content-type: application/json' \
+            -d "$PAYLOAD" "$SLACK_WEBHOOK_URL_BETA" || {
+            echo "::warning::Slack beta notification failed. Check the webhook URL and payload format."
+          }

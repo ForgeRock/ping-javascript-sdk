@@ -8,35 +8,22 @@ permissions:
   actions: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   pr:
-    # Only run for forks
+    # Fork code runs without secrets or write permissions. Never replace this
+    # trigger with pull_request_target while executing the pull-request SHA.
     if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
+      - name: Checkout pull request and bootstrap dependencies
+        uses: ./.github/actions/setup-project
 
-      - uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-          cache-dependency-path: '**/pnpm-lock.yaml'
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm exec playwright install --with-deps
+      # Match internal validation without Nx Cloud or publishing secrets.
+      - run: pnpm exec playwright install
 
       - name: Track base repository main
         run: |
