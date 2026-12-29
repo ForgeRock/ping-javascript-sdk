@@ -6,6 +6,9 @@ runs:
   steps:
     - uses: actions/checkout@v7
       with:
+        # Only these two trees are expected; the unmanaged .opensou
+        # submodule must not poison checkout/cleanup in PR fetches.
+        submodules: false
         fetch-depth: 0
         persist-credentials: false
 

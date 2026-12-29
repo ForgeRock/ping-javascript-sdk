@@ -1,6 +1,30 @@
 name: Publish Snapshots
 
 on:
+  workflow_call:
+    inputs:
+      snapshot_tag:
+        type: string
+        required: true
+      npm_tag:
+        type: string
+        required: true
+      npm_access:
+        type: string
+        required: true
+    secrets:
+      GH_TOKEN:
+        required: true
+      NPM_TOKEN:
+        required: false
+      CODECOV_TOKEN:
+        required: true
+      NX_CLOUD_ACCESS_TOKEN:
+        required: true
+      NX_CLOUD_ENCRYPTION_KEY:
+        required: true
+      SLACK_WEBHOOK_URL_BETA:
+        required: false
   workflow_dispatch:
     inputs:
       snapshot_tag:
@@ -36,8 +60,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      id-token: write
       contents: write
+      id-token: write
     env:
       NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -48,7 +72,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
 
       - name: Verify before publishing
         uses: ./.github/actions/verify-ci

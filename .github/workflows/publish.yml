@@ -13,6 +13,27 @@ env:
   CI: true
 
 jobs:
+  # Keep the manual entrypoint while the snapshot workflow stays readable.
+  snapshot:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref != 'refs/heads/changeset-release/main'
+    uses: ./.github/workflows/publish-snapshots.yml
+    permissions:
+      contents: write
+      id-token: write
+    secrets:
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+      NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+      SLACK_WEBHOOK_URL_BETA: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
+    with:
+      snapshot_tag: ${{ inputs.snapshot_tag }}
+      npm_tag: ${{ inputs.npm_tag }}
+      npm_access: ${{ inputs.npm_access }}
+
   # Choose release-PR, publish, or beta behavior from committed changesets.
   select-mode:
     if: github.event_name == 'push'
