@@ -18,7 +18,7 @@
     "api-report:fix": "for pkg in packages/journey-client packages/oidc-client packages/device-client packages/davinci-client; do pnpm tsx tools/api-report/src/main.ts $pkg --fix; done && pnpm api-report",
     "build": "nx sync && nx affected --target=build",
     "changeset": "changeset",
-    "ci:release": "pnpm nx run-many -t build --no-agents --skip-nx-cache && pnpm publish -r --no-git-checks && changeset tag",
+    "ci:release": "changeset publish",
     "ci:version": "changeset version && pnpm install --no-frozen-lockfile && pnpm nx format:write --uncommitted",
     "circular-dep-check": "madge --circular .",
     "clean": "shx rm -rf ./{coverage,dist,docs,node_modules,tmp}/ ./{packages,e2e}/*/{dist,node_modules}/ ./e2e/node_modules/ && git clean -fX -e \"!.env*,nx-cloud.env\"",
@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.2",
+    "@changesets/cli": "^3.2.0",
     "@commitlint/cli": "^20.0.0",
     "@commitlint/config-conventional": "^20.0.0",
     "@commitlint/prompt": "^20.0.0",
@@ -138,6 +138,5 @@
       "@rushstack/node-core-library>semver": "~7.8.6"
     },
     "onlyBuiltDependencies": ["@evilmartians/lefthook", "@swc/core", "nx"]
-  },
-  "dependencies": {}
+  }
 }
