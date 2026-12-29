@@ -26,4 +26,4 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile
       env:
-        LEFTHOOK: 0
+        LEFTHOOK: '0'
