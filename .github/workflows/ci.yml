@@ -45,10 +45,39 @@ jobs:
           fetch-depth: 0
           submodules: false
           token: ${{ secrets.GH_TOKEN }}
-      - name: Verify pull request
-        uses: ./.github/actions/verify-ci
-        with:
+
+      - uses: ./.github/actions/setup-project
+
+      # Keep this at workflow scope so Nx sees the direct CI invocation.
+      - name: Start Nx Cloud
+        run: >-
+          pnpm dlx nx-cloud start-ci-run
+          --distribute-on=".nx/workflows/dynamic-changesets.yml"
+          --stop-agents-after="e2e-ci"
+          --with-env-vars="CODECOV_TOKEN"
+        env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install
+
+      - name: Set Nx SHAs
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Check TypeScript references
+        run: pnpm nx sync:check
+
+      - name: Build, lint, test, typecheck, and run e2e
+        run: pnpm exec nx affected -t build lint test typecheck e2e-ci
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: |
+            ./e2e/*/.playwright/**
+            ./e2e/**/.playwright/**
+          retention-days: 30
       # Repository policy checks
       - name: Lint dependency versions
         run: pnpm syncpack:lint

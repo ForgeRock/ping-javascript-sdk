@@ -4,6 +4,8 @@ description: 'Steps to run when packages are not published (beta branch)'
 runs:
   using: 'composite'
   steps:
+    - uses: ./.github/actions/setup-project
+
     - name: Create PR for beta publish
       shell: bash
       run: pnpm pkg-pr-new publish './packages/*' './packages/sdk-effects/*' --pnpm --packageManager=pnpm --comment=off
