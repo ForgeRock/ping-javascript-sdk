@@ -120,7 +120,6 @@ jobs:
         uses: changesets/action/publish@v2
         with:
           github-token: ${{ secrets.GH_TOKEN }}
-          create-github-releases: false
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
       - name: Publish release documentation and notify Slack
         if: steps.publish.outputs.published == 'true'
