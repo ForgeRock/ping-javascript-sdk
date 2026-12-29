@@ -12,7 +12,6 @@ import { RECOGNIZE_ERROR_CODE } from './defs/recognize-error-code.js';
 import { RECOGNIZE_SDK_TO_RECOGNIZE_PROXY_ERROR_MAP } from './defs/recognize-sdk-to-recognize-proxy-error-map.js';
 import { createRecognizeError } from './functions/create-recognize-error.js';
 import { setAttributes } from './functions/set-attributes.js';
-import { KeylessRecoverableErrorEvent } from './recognize-sdk/index.js';
 
 import type {
   RecognizeError,
@@ -27,10 +26,15 @@ import type {
 } from './recognize.types.js';
 import type {
   KeylessRecognitionFailureEvent,
+  KeylessRecoverableErrorEvent,
   KeylessStepChangeEvent,
   KeylessSuccessEvent,
   KeylessVideoFrameQualityEvent,
 } from './recognize-sdk/index.js';
+
+type RecognizeSdkModule = {
+  KeylessRecoverableErrorEvent: typeof KeylessRecoverableErrorEvent;
+};
 
 /**
  * @function recognize - Returns a client to interact with the PingOne Recognize SDK web components
@@ -47,6 +51,7 @@ export function recognize(
   const observers: Set<RecognizeWebComponentObserver> = new Set();
 
   let element: RecognizeWebComponent | null = null;
+  let initializationGeneration = 0;
   const aborter = new AbortController();
 
   const dispatch = (event: RecognizeWebComponentEvent): void => {
@@ -55,9 +60,9 @@ export function recognize(
     }
   };
 
-  const addEventListeners = (element: RecognizeWebComponent): void => {
+  const addEventListeners = (element: RecognizeWebComponent, sdk: RecognizeSdkModule): void => {
     const onError = (event: ErrorEvent): void => {
-      if (event instanceof KeylessRecoverableErrorEvent) {
+      if (event instanceof sdk.KeylessRecoverableErrorEvent) {
         element?.dispose();
       }
 
@@ -76,7 +81,7 @@ export function recognize(
 
     const onRecognitionFailure = (event: KeylessRecognitionFailureEvent): void => {
       return onError(
-        new KeylessRecoverableErrorEvent({
+        new sdk.KeylessRecoverableErrorEvent({
           error: new Error('SERVER_RECOGNITION_FAILED', { cause: event.detail }),
         }),
       );
@@ -127,13 +132,19 @@ export function recognize(
         });
       }
 
+      const generation = ++initializationGeneration;
+      let sdk: RecognizeSdkModule;
       try {
-        await import('./recognize-sdk/index.js');
+        sdk = await import('./recognize-sdk/index.js');
       } catch (error: unknown) {
         return createRecognizeError(RECOGNIZE_ERROR_CODE.SDK_WEB_ASSEMBLY_IMPORT_FAILED, {
           cause: error instanceof Error ? error : String(error),
         });
       }
+
+      // dispose() can run while the browser-only SDK is still loading (for example
+      // during React StrictMode's development setup/cleanup replay).
+      if (generation !== initializationGeneration) return;
 
       if (options.mode === 'attach') {
         const tag: string = options.element.tagName;
@@ -148,7 +159,7 @@ export function recognize(
         element.username = options.username;
 
         setAttributes(element, config);
-        addEventListeners(element);
+        addEventListeners(element, sdk);
       } else {
         const tag: 'kl-auth' | 'kl-enroll' = options.type === 'auth' ? 'kl-auth' : 'kl-enroll';
 
@@ -156,13 +167,14 @@ export function recognize(
         element.username = options.username;
 
         setAttributes(element, config);
-        addEventListeners(element);
+        addEventListeners(element, sdk);
 
         options.container.appendChild(element);
       }
     },
 
     dispose: (): void => {
+      initializationGeneration += 1;
       if (element === null) return;
 
       aborter.abort();
