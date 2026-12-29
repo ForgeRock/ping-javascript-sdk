@@ -23,76 +23,127 @@ on:
         options:
           - public
           - restricted
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
-  NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
-  NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-  SLACK_WEBHOOK_URL_BETA: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
-  PNPM_CACHE_FOLDER: .pnpm-store
-  CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   CI: true
 
 jobs:
-  publish-or-pr:
+  select-mode:
     if: github.event_name == 'push'
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-      id-token: write
     runs-on: ubuntu-latest
-    env:
-      LEFTHOOK: 0
+    timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.select-mode.outputs.mode }}
+      publish-plan-artifact-id: >-
+        ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
+    permissions:
+      actions: read
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GH_TOKEN }}
-
       - name: Setup Project
-        uses: ./.github/actions/setup
-        with:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        uses: ./.github/actions/setup-release
+      - name: Select Changesets mode
+        id: select-mode
+        uses: changesets/action/select-mode@v2
 
-      - name: publish
-        uses: changesets/action@v2.1.1
-        id: changesets
+  version:
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Setup Project
+        uses: ./.github/actions/setup-release
+      - name: Create or update release pull request
+        id: version
+        uses: changesets/action/version@v2
         with:
-          publish-script: pnpm ci:release
-          version-script: pnpm ci:version
+          github-token: ${{ secrets.GH_TOKEN }}
+          script: pnpm ci:version
           pr-title: Release PR
           pr-base-branch: main
           commit-message: 'chore: version-packages'
-          github-token: ${{ secrets.GH_TOKEN }}
-
-      - name: Publish Release Steps
-        if: steps.changesets.outputs.published == 'true'
-        uses: ./.github/actions/publish-release
-        with:
-          publishedPackages: ${{ steps.changesets.outputs.publishedPackages }}
-          slackWebhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-
-      - name: Publish Beta Steps
-        if: steps.changesets.outputs.published == 'false'
+      - name: Publish beta package previews
+        if: always()
         uses: ./.github/actions/publish-beta
 
+  pack:
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Setup Project
+        uses: ./.github/actions/setup-release
+      - name: Build packages
+        run: pnpm nx run-many -t build --no-agents --skip-nx-cache
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
+      - name: Pack packages
+        id: pack
+        uses: changesets/action/pack@v2
+        with:
+          publish-plan-artifact-id: >-
+            ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
+
+  publish:
+    needs:
+      - select-mode
+      - pack
+    if: needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    steps:
+      - name: Setup Project
+        uses: ./.github/actions/setup-release
+      - name: Publish packages to npm
+        id: publish
+        uses: changesets/action/publish@v2
+        with:
+          github-token: ${{ secrets.GH_TOKEN }}
+          create-github-releases: false
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+      - name: Publish release documentation and notify Slack
+        if: steps.publish.outputs.published == 'true'
+        uses: ./.github/actions/publish-release
+        with:
+          publishedPackages: ${{ steps.publish.outputs.published-packages }}
+          slackWebhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          NX_CLOUD_ENCRYPTION_KEY: ${{ secrets.NX_CLOUD_ENCRYPTION_KEY }}
       - name: Calculate baseline bundle sizes
         run: |
           chmod +x ./scripts/bundle-sizes.sh
           rm -f previous_sizes.json
-          echo "📊 Calculating fresh baseline bundle sizes for main branch"
           ./scripts/bundle-sizes.sh
-          echo "✅ Baseline bundle sizes calculated"
-          cat previous_sizes.json
-
       - name: Upload baseline bundle sizes
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: bundle-size-baseline
           path: previous_sizes.json
           retention-days: 30
 
   snapshot:
-    # Guard against publishing snapshots from the protected release branch.
     if: >-
       ${{
         github.event_name == 'workflow_dispatch' &&
@@ -108,34 +159,33 @@ jobs:
     env:
       LEFTHOOK: 0
     steps:
-      - name: Branch name
-        run: |
-          echo "Checking out branch: ${{ github.ref_name }}"
-
-      # Checkout the branch selected when triggering the workflow
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
-
       - name: Setup Project
         uses: ./.github/actions/setup
+        env:
+          SLACK_WEBHOOK_URL_BETA: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
         with:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
       - name: Build all packages
         run: pnpm nx run-many -t build --no-agents --skip-nx-cache
-
-      - name: Version Packages for snapshot
-        run: pnpm changeset version --snapshot ${{ inputs.snapshot_tag }}
+      - name: Version packages for snapshot
+        run: pnpm changeset version --snapshot "$SNAPSHOT_TAG"
         env:
           GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
-
-      - name: Publish packages snapshot with npm_tag
+          SNAPSHOT_TAG: ${{ inputs.snapshot_tag }}
+      - name: Publish packages snapshot with npm tag
         id: npmpublish
-        run: pnpm publish -r --tag ${{ inputs.npm_tag }} --no-git-checks --access ${{ inputs.npm_access }}
-
+        run: >-
+          pnpm publish -r --tag "$NPM_TAG" --no-git-checks
+          --access "$NPM_ACCESS"
+        env:
+          NPM_ACCESS: ${{ inputs.npm_access }}
+          NPM_TAG: ${{ inputs.npm_tag }}
       - name: Format published packages for Slack
         if: steps.npmpublish.outcome == 'success'
         id: format-packages
@@ -143,23 +193,31 @@ jobs:
           NPM_TAG: ${{ inputs.npm_tag }}
           SNAPSHOT_TAG: ${{ inputs.snapshot_tag }}
         run: |
-          FORMATTED=$(jq -rs --arg tag "$SNAPSHOT_TAG" '[.[] | select(.version | contains($tag))] | .[] | ":package: *\(.name)* `\(.version)`"' packages/*/package.json packages/sdk-effects/*/package.json 2>/dev/null | sort -u)
-          PAYLOAD=$(jq -n --arg packages "$FORMATTED" --arg npmTag "$NPM_TAG" '{"npmTag": $npmTag, "publishedPackages": $packages}')
-          echo "payload<<EOF" >> $GITHUB_OUTPUT
-          echo "$PAYLOAD" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
+          FORMATTED=$(jq -rs --arg tag "$SNAPSHOT_TAG" '
+            [.[] | select(.version | contains($tag))]
+            | .[] | ":package: *\(.name)* `\(.version)`"
+          ' packages/*/package.json packages/sdk-effects/*/package.json \
+            2>/dev/null | sort -u)
+          PAYLOAD=$(jq -n \
+            --arg packages "$FORMATTED" \
+            --arg npmTag "$NPM_TAG" \
+            '{npmTag: $npmTag, publishedPackages: $packages}')
+          {
+            echo 'payload<<EOF'
+            echo "$PAYLOAD"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
       - name: Send GitHub Action data to a Slack workflow
         if: steps.npmpublish.outcome == 'success'
         id: slack-notify-beta
         continue-on-error: true
         uses: slackapi/slack-github-action@v2.1.1
         with:
-          webhook: ${{ env.SLACK_WEBHOOK_URL_BETA }}
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL_BETA }}
           webhook-type: webhook-trigger
           payload: ${{ steps.format-packages.outputs.payload }}
-
       - name: Warn if Slack notification failed
         if: steps.slack-notify-beta.outcome == 'failure'
         run: |
-          echo "::warning::Slack beta notification failed. Check the webhook URL and payload format."
+          echo "::warning::Slack beta notification failed." \
+            "Check the webhook URL and payload format."
