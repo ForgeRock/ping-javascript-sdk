@@ -5,7 +5,12 @@
  * of the MIT license. See the LICENSE file for details.
  */
 import { logger as loggerFn } from '@forgerock/sdk-logger';
-import { assertValidStore, getClientForReducerPath, wellknownApi } from '@forgerock/sdk-store';
+import {
+  assertValidStore,
+  getClientForReducerPath,
+  unregisterClient,
+  wellknownApi,
+} from '@forgerock/sdk-store';
 import { createWellknownError, isGenericError } from '@forgerock/sdk-utilities';
 import { createStorage } from '@forgerock/storage';
 import { Either, Micro } from 'effect';
@@ -133,6 +138,7 @@ export async function davinci<ActionType extends ActionTypes = ActionTypes>({
   if (fetchError || !openIdResponse) {
     const genericError = createWellknownError(fetchError);
     log.error(`${genericError.error}: ${genericError.message}`);
+    unregisterClient(handle, davinciApi.reducerPath);
     throw new Error(genericError.message);
   }
 

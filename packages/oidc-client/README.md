@@ -114,6 +114,8 @@ Or create the store yourself when neither client is the natural owner:
 
 ```js
 import { createSdkStore } from '@forgerock/sdk-store';
+import { davinci } from '@forgerock/davinci-client';
+import { oidc } from '@forgerock/oidc-client';
 
 const store = createSdkStore();
 const davinciClient = await davinci({ config: davinciConfig, store });

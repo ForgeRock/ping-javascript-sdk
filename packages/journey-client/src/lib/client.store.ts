@@ -6,7 +6,12 @@
  */
 
 import { logger as loggerFn } from '@forgerock/sdk-logger';
-import { assertValidStore, getClientForReducerPath, wellknownApi } from '@forgerock/sdk-store';
+import {
+  assertValidStore,
+  getClientForReducerPath,
+  unregisterClient,
+  wellknownApi,
+} from '@forgerock/sdk-store';
 import { callbackType } from '@forgerock/sdk-types';
 import {
   createWellknownError,
@@ -182,6 +187,7 @@ export async function journey<ActionType extends ActionTypes = ActionTypes>({
       const error = createWellknownError(fetchError);
       const message = `${error.error}: ${error.message}`;
       log.error(message);
+      unregisterClient(handle, journeyApi.reducerPath);
       throw new Error(message);
     }
 
@@ -198,6 +204,7 @@ export async function journey<ActionType extends ActionTypes = ActionTypes>({
   if (configError) {
     const message = `${configError.error}: ${configError.message}`;
     log.error(message);
+    unregisterClient(handle, journeyApi.reducerPath);
     throw new Error(message);
   }
 
