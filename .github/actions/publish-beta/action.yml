@@ -6,11 +6,9 @@ runs:
   steps:
     - name: Create PR for beta publish
       shell: bash
-      run: pnpm pkg-pr-new publish './packages/*' './packages/sdk-effects/*' --pnpm --packageManager=pnpm --comment=off
-
-    - name: Run Builds
-      shell: bash
-      run: pnpm nx run-many -t build --no-agents --skip-nx-cache
+      run: >-
+        pnpm pkg-pr-new publish './packages/*' './packages/sdk-effects/*'
+        --pnpm --packageManager=pnpm --comment=off
 
     - name: Generate API Docs
       shell: bash
