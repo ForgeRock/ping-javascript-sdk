@@ -4,7 +4,7 @@
  * This software may be modified and distributed under the terms
  * of the MIT license. See the LICENSE file for details.
  */
-import { Micro } from 'effect';
+import { Effect } from 'effect';
 
 import {
   createAuthorizeUrlµ,
@@ -36,7 +36,7 @@ function dispatchAuthorizeµ(params: {
   log: CustomLogger;
   config: OidcConfig;
   useParFlow: boolean;
-}): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> {
+}): Effect.Effect<AuthorizationSuccess, AuthorizationError, never> {
   const { url, options, wellknown, store, log, config, useParFlow } = params;
   if (options.responseMode === 'pi.flow') {
     const { responseMode: _, ...redirectOptions } = options;
@@ -48,11 +48,17 @@ function dispatchAuthorizeµ(params: {
       config,
       log,
       useParFlow,
-    }).pipe(Micro.tap(() => log.debug('Received success response from authorize fetch endpoint')));
+    }).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => log.debug('Received success response from authorize fetch endpoint')),
+      ),
+    );
   }
 
   return dispatchAuthorizeIframeµ({ store, url, wellknown, options, config, log, useParFlow }).pipe(
-    Micro.tap(() => log.debug('Received success response from authorize iframe endpoint')),
+    Effect.tap(() =>
+      Effect.sync(() => log.debug('Received success response from authorize iframe endpoint')),
+    ),
   );
 }
 
@@ -76,7 +82,7 @@ function dispatchAuthorizeµ(params: {
  *   indicating whether to use the PAR flow. The caller owns the derivation
  *   logic (`config.par ?? require_pushed_authorization_requests === true`);
  *   this function simply routes on the resolved value.
- * @returns A `Micro` that resolves to an `AuthorizationSuccess` containing
+ * @returns An `Effect` that resolves to an `AuthorizationSuccess` containing
  *   the `code` and `state`, or fails with a typed `AuthorizationError`.
  */
 export function authorizeµ(params: {
@@ -86,7 +92,7 @@ export function authorizeµ(params: {
   store: ClientStore;
   options: GetAuthorizationUrlOptions | undefined;
   useParFlow: boolean;
-}): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> {
+}): Effect.Effect<AuthorizationSuccess, AuthorizationError, never> {
   const { wellknown, config, log, store, options, useParFlow } = params;
   const parDispatchOptions: GetAuthorizationUrlOptions = {
     clientId: config.clientId,
@@ -97,11 +103,11 @@ export function authorizeµ(params: {
   };
 
   const parFlow = createParAuthorizeUrlµ(wellknown, config, log, store, options).pipe(
-    Micro.tap((url) => log.debug('PAR authorize URL created', url)),
-    Micro.tapError((err) =>
-      Micro.sync(() => log.error(`PAR authorize failed [${err.type}]: ${err.error}`, err)),
+    Effect.tap((url) => Effect.sync(() => log.debug('PAR authorize URL created', url))),
+    Effect.tapError((err) =>
+      Effect.sync(() => log.error(`PAR authorize failed [${err.type}]: ${err.error}`, err)),
     ),
-    Micro.flatMap((url) =>
+    Effect.flatMap((url) =>
       dispatchAuthorizeµ({
         url,
         options: parDispatchOptions,
@@ -111,8 +117,8 @@ export function authorizeµ(params: {
         config,
         useParFlow,
       }).pipe(
-        Micro.tapError((err) =>
-          Micro.sync(() => log.error('Error dispatching PAR authorize request', err)),
+        Effect.tapError((err) =>
+          Effect.sync(() => log.error('Error dispatching PAR authorize request', err)),
         ),
       ),
     ),
@@ -120,13 +126,13 @@ export function authorizeµ(params: {
 
   const [path, opts] = buildAuthorizeOptions(wellknown, config, options);
   const standardFlow = createAuthorizeUrlµ(path, opts).pipe(
-    Micro.tap(([url]) => log.debug('Authorize URL created', url)),
-    Micro.tapError((err) => Micro.sync(() => log.error('Error creating authorize URL', err))),
-    Micro.flatMap(([url, dispatchOpts]) =>
+    Effect.tap(([url]) => Effect.sync(() => log.debug('Authorize URL created', url))),
+    Effect.tapError((err) => Effect.sync(() => log.error('Error creating authorize URL', err))),
+    Effect.flatMap(([url, dispatchOpts]) =>
       dispatchAuthorizeµ({ url, options: dispatchOpts, wellknown, store, log, config, useParFlow }),
     ),
-    Micro.tapError((err) =>
-      Micro.sync(() => log.error('Error dispatching authorize request', err)),
+    Effect.tapError((err) =>
+      Effect.sync(() => log.error('Error dispatching authorize request', err)),
     ),
   );
 

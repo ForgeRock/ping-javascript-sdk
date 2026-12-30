@@ -18,12 +18,10 @@ catalog:
   typescript: '5.8.3'
 catalogs:
   effect:
-    effect: '^3.22.1'
-    '@effect/cli': '^0.69.0'
-    '@effect/language-service': '^0.35.2'
-    '@effect/platform': '^0.97.1'
-    '@effect/platform-node': '0.108.1'
-    '@effect/vitest': '^0.27.0'
+    effect: '4.0.0'
+    '@effect/language-service': '0.87.3'
+    '@effect/platform-node': '4.0.0'
+    '@effect/vitest': '4.0.0'
   vitest:
     vitest: '5.1.2'
     '@vitest/coverage-v8': '5.1.2'

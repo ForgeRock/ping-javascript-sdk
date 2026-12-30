@@ -56,7 +56,6 @@
     "@commitlint/cli": "^20.0.0",
     "@commitlint/config-conventional": "^20.0.0",
     "@commitlint/prompt": "^20.0.0",
-    "@effect/cli": "catalog:effect",
     "@eslint/eslintrc": "^3.0.0",
     "@eslint/js": "10.0.1",
     "@evilmartians/lefthook": "^2.1.4",

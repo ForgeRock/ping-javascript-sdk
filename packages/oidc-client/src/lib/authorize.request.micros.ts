@@ -10,7 +10,7 @@ import {
   generateAndStoreAuthUrlValues,
 } from '@forgerock/sdk-oidc';
 import { createChallenge } from '@forgerock/sdk-utilities';
-import { Micro } from 'effect';
+import { Effect } from 'effect';
 
 import {
   buildParAuthorizeUrl,
@@ -40,8 +40,8 @@ export const generateAuthValuesµ = (
   config: OidcConfig,
   wellknown: WellknownResponse,
   options?: OptionalAuthorizeOptions,
-): Micro.Micro<ReturnType<typeof generateAndStoreAuthUrlValues>, AuthorizationError, never> => {
-  return Micro.try({
+): Effect.Effect<ReturnType<typeof generateAndStoreAuthUrlValues>, AuthorizationError, never> => {
+  return Effect.try({
     try: () =>
       generateAndStoreAuthUrlValues({
         clientId: config.clientId,
@@ -61,8 +61,8 @@ export const generateAuthValuesµ = (
 
 export const generatePkceChallengeµ = (
   verifier: string,
-): Micro.Micro<string, AuthorizationError, never> => {
-  return Micro.tryPromise({
+): Effect.Effect<string, AuthorizationError, never> => {
+  return Effect.tryPromise({
     try: () => createChallenge(verifier),
     catch: (err): AuthorizationError => ({
       error: 'PAR_CHALLENGE_ERROR',
@@ -74,8 +74,8 @@ export const generatePkceChallengeµ = (
 
 export const storeAuthOptionsµ = (
   storeOptions: () => void,
-): Micro.Micro<void, AuthorizationError, never> => {
-  return Micro.try({
+): Effect.Effect<void, AuthorizationError, never> => {
+  return Effect.try({
     try: () => storeOptions(),
     catch: (err): AuthorizationError => ({
       error: 'PAR_STORAGE_ERROR',
@@ -93,8 +93,8 @@ export const buildParBodyµ = (
   challenge: string,
   state: string,
   prompt?: AuthPromptValue,
-): Micro.Micro<URLSearchParams, AuthorizationError, never> => {
-  return Micro.try({
+): Effect.Effect<URLSearchParams, AuthorizationError, never> => {
+  return Effect.try({
     try: () =>
       buildAuthorizeParams({
         clientId: config.clientId,
@@ -120,8 +120,8 @@ export const buildParBodyµ = (
 export const createAuthorizeUrlµ = (
   path: string,
   options: GetAuthorizationUrlOptions,
-): Micro.Micro<[string, GetAuthorizationUrlOptions], AuthorizationError, never> => {
-  return Micro.tryPromise({
+): Effect.Effect<[string, GetAuthorizationUrlOptions], AuthorizationError, never> => {
+  return Effect.tryPromise({
     try: async () =>
       [await createAuthorizeUrl(path, { ...options, prompt: 'none' }), options] as [
         string,
@@ -139,19 +139,19 @@ export const createAuthorizeUrlµ = (
 export const validateParResponseµ = (result: {
   error?: FetchBaseQueryError | SerializedError;
   data?: unknown;
-}): Micro.Micro<{ request_uri: string; expires_in: number }, AuthorizationError, never> => {
+}): Effect.Effect<{ request_uri: string; expires_in: number }, AuthorizationError, never> => {
   if (result.error) {
-    return Micro.fail(toDispatchError(result.error));
+    return Effect.fail(toDispatchError(result.error));
   }
   if (!hasPushRequestUri(result.data)) {
-    return Micro.fail({
+    return Effect.fail({
       error: 'PAR_ERROR',
       error_description: "PAR response missing required 'request_uri' field",
       type: 'network_error',
     } as const);
   }
   const d = result.data as { request_uri: string; expires_in?: number };
-  return Micro.succeed({ request_uri: d.request_uri, expires_in: d.expires_in ?? 60 });
+  return Effect.succeed({ request_uri: d.request_uri, expires_in: d.expires_in ?? 60 });
 };
 
 // ─── PAR POST ────────────────────────────────────────────────────────────────
@@ -160,12 +160,12 @@ export const dispatchParRequestµ = (
   store: ClientStore,
   parEndpoint: string,
   body: URLSearchParams,
-): Micro.Micro<
+): Effect.Effect<
   { error?: FetchBaseQueryError | SerializedError; data?: unknown },
   AuthorizationError,
   never
 > => {
-  return Micro.tryPromise({
+  return Effect.tryPromise({
     try: () => store.dispatch(oidcApi.endpoints.par.initiate({ endpoint: parEndpoint, body })),
     catch: (error): AuthorizationError => ({
       error: 'PAR_DISPATCH_ERROR',
@@ -180,8 +180,8 @@ export const buildParSlimUrlµ = (
   clientId: string,
   requestUri: string,
   prompt?: AuthPromptValue,
-): Micro.Micro<string, AuthorizationError, never> => {
-  return Micro.try({
+): Effect.Effect<string, AuthorizationError, never> => {
+  return Effect.try({
     try: () => buildParAuthorizeUrl({ authorizationEndpoint, clientId, requestUri, prompt }),
     catch: (err): AuthorizationError => ({
       error: 'PAR_URL_BUILD_ERROR',
@@ -216,11 +216,11 @@ export function createParAuthorizeUrlµ(
   log: CustomLogger,
   store: ClientStore,
   options?: OptionalAuthorizeOptions,
-): Micro.Micro<string, AuthorizationError, never> {
+): Effect.Effect<string, AuthorizationError, never> {
   const parEndpoint = wellknown.pushed_authorization_request_endpoint;
 
   if (!parEndpoint) {
-    return Micro.fail({
+    return Effect.fail({
       error: 'PAR_NOT_CONFIGURED',
       error_description: 'PAR endpoint not found in server configuration',
       type: 'wellknown_error',
@@ -229,7 +229,7 @@ export function createParAuthorizeUrlµ(
 
   const { prompt, ...parBodyOptions } = options ?? {};
 
-  return Micro.gen(function* () {
+  return Effect.gen(function* () {
     const [authUrlOptions, storeOptions] = yield* generateAuthValuesµ(config, wellknown, options);
     const challenge = yield* generatePkceChallengeµ(authUrlOptions.verifier);
     const body = yield* buildParBodyµ(
@@ -242,7 +242,7 @@ export function createParAuthorizeUrlµ(
     const parResult = yield* dispatchParRequestµ(store, parEndpoint, body);
     const { request_uri, expires_in } = yield* validateParResponseµ(parResult);
     if (expires_in < 30) {
-      yield* Micro.sync(() =>
+      yield* Effect.sync(() =>
         log.warn(
           `PAR request_uri expires in ${expires_in}s — authorize must complete before expiry`,
         ),
@@ -266,13 +266,13 @@ export const buildAuthorizeErrorµ = (params: {
   store: ClientStore;
   log: CustomLogger;
   useParFlow: boolean;
-}): Micro.Micro<never, AuthorizationError, never> => {
+}): Effect.Effect<never, AuthorizationError, never> => {
   const { res, wellknown, options, config, store, log, useParFlow } = params;
   const { prompt: _prompt, ...interactiveOptions } = options;
 
   const resolvedFallbackRedirectUrlµ = useParFlow
     ? createParAuthorizeUrlµ(wellknown, config, log, store, interactiveOptions)
-    : Micro.tryPromise({
+    : Effect.tryPromise({
         try: () => createAuthorizeUrl(wellknown.authorization_endpoint, interactiveOptions),
         catch: (error): AuthorizationError => ({
           error: 'AuthorizationUrlError',
@@ -292,18 +292,16 @@ export const buildAuthorizeErrorµ = (params: {
   });
 
   return resolvedFallbackRedirectUrlµ.pipe(
-    Micro.tapError((fallbackError) =>
-      Micro.sync(() =>
+    Effect.tapError((fallbackError) =>
+      Effect.sync(() =>
         log.error(
           `Failed to create fallback redirect URL [${fallbackError.type}]: ${fallbackError.error}`,
           fallbackError,
         ),
       ),
     ),
-    Micro.catchAll((fallbackError) =>
-      Micro.fail(oauthError(undefined, fallbackError.error_description)),
-    ),
-    Micro.flatMap((url) => Micro.fail<AuthorizationError>(oauthError(url))),
+    Effect.mapError((fallbackError) => oauthError(undefined, fallbackError.error_description)),
+    Effect.flatMap((url) => Effect.fail<AuthorizationError>(oauthError(url))),
   );
 };
 
@@ -317,7 +315,7 @@ export const handleDispatchErrorµ = (params: {
   store: ClientStore;
   log: CustomLogger;
   useParFlow: boolean;
-}): Micro.Micro<never, AuthorizationError, never> => {
+}): Effect.Effect<never, AuthorizationError, never> => {
   const { error, wellknown, options, config, store, log, useParFlow } = params;
   const errorDetails = toDispatchError(error);
   const isConfigError =
@@ -326,7 +324,7 @@ export const handleDispatchErrorµ = (params: {
     error.statusText === 'CONFIGURATION_ERROR';
 
   return isConfigError
-    ? Micro.fail(errorDetails)
+    ? Effect.fail(errorDetails)
     : buildAuthorizeErrorµ({
         res: errorDetails,
         wellknown,
@@ -346,9 +344,9 @@ export const dispatchAuthorizeFetchµ = (params: {
   config: OidcConfig;
   log: CustomLogger;
   useParFlow: boolean;
-}): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> => {
+}): Effect.Effect<AuthorizationSuccess, AuthorizationError, never> => {
   const { store, url, wellknown, options, config, log, useParFlow } = params;
-  return Micro.tryPromise({
+  return Effect.tryPromise({
     try: () => store.dispatch(oidcApi.endpoints.authorizeFetch.initiate({ url })),
     catch: (error): AuthorizationError => ({
       error: 'AUTHORIZE_DISPATCH_ERROR',
@@ -357,14 +355,14 @@ export const dispatchAuthorizeFetchµ = (params: {
       type: 'network_error',
     }),
   }).pipe(
-    Micro.flatMap(({ error, data }) => {
+    Effect.flatMap(({ error, data }) => {
       if (error) {
         return handleDispatchErrorµ({ error, wellknown, options, config, store, log, useParFlow });
       }
       if (data?.authorizeResponse) {
-        return Micro.succeed(data.authorizeResponse);
+        return Effect.succeed(data.authorizeResponse);
       }
-      return Micro.fail({
+      return Effect.fail({
         error: 'Unknown_Error',
         error_description: 'Response schema was not recognized',
         type: 'unknown_error',
@@ -381,9 +379,9 @@ export const dispatchAuthorizeIframeµ = (params: {
   config: OidcConfig;
   log: CustomLogger;
   useParFlow: boolean;
-}): Micro.Micro<AuthorizationSuccess, AuthorizationError, never> => {
+}): Effect.Effect<AuthorizationSuccess, AuthorizationError, never> => {
   const { store, url, wellknown, options, config, log, useParFlow } = params;
-  return Micro.tryPromise({
+  return Effect.tryPromise({
     try: () => store.dispatch(oidcApi.endpoints.authorizeIframe.initiate({ url })),
     catch: (error): AuthorizationError => ({
       error: 'AUTHORIZE_DISPATCH_ERROR',
@@ -392,15 +390,15 @@ export const dispatchAuthorizeIframeµ = (params: {
       type: 'network_error',
     }),
   }).pipe(
-    Micro.flatMap(({ error, data }) => {
+    Effect.flatMap(({ error, data }) => {
       if (error) {
         return handleDispatchErrorµ({ error, wellknown, options, config, store, log, useParFlow });
       }
       const d = data as { code?: unknown; state?: unknown } | undefined;
       if (d !== undefined && typeof d.code === 'string' && typeof d.state === 'string') {
-        return Micro.succeed(d as AuthorizationSuccess);
+        return Effect.succeed(d as AuthorizationSuccess);
       }
-      return Micro.fail({
+      return Effect.fail({
         error: 'Unknown_Error',
         error_description: 'Response data did not contain expected code and state fields',
         type: 'unknown_error',
