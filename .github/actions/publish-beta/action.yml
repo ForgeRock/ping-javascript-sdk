@@ -8,10 +8,6 @@ runs:
       shell: bash
       run: pnpm pkg-pr-new publish './packages/*' './packages/sdk-effects/*' --pnpm --packageManager=pnpm --comment=off
 
-    - name: Run Builds
-      shell: bash
-      run: pnpm nx run-many -t build --no-agents --skip-nx-cache
-
     - name: Generate API Docs
       shell: bash
       run: pnpm generate-docs

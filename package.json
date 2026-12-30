@@ -18,7 +18,7 @@
     "api-report:fix": "for pkg in packages/journey-client packages/oidc-client packages/device-client packages/davinci-client; do pnpm tsx tools/api-report/src/main.ts $pkg --fix; done && pnpm api-report",
     "build": "nx sync && nx affected --target=build",
     "changeset": "changeset",
-    "ci:release": "changeset publish",
+    "ci:release": "pnpm nx run-many -t build --no-agents --skip-nx-cache && changeset publish --no-git-checks",
     "ci:version": "changeset version && pnpm install --no-frozen-lockfile && pnpm nx format:write --uncommitted",
     "circular-dep-check": "madge --circular .",
     "clean": "shx rm -rf ./{coverage,dist,docs,node_modules,tmp}/ ./{packages,e2e}/*/{dist,node_modules}/ ./e2e/node_modules/ && git clean -fX -e \"!.env*,nx-cloud.env\"",
